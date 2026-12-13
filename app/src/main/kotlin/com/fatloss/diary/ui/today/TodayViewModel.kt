@@ -171,15 +171,41 @@ class TodayViewModel(
         it.copy(weightTime = "%02d:%02d".format(hour, minute))
     }
 
+    /**
+     * 手动输入称重时间：只留数字，超过两位自动补冒号。
+     * 输入到 4 位时就是 HH:mm，落库前再统一补齐与校验。
+     */
+    fun setWeightTimeText(raw: String) {
+        val digits = raw.filter { it.isDigit() }.take(4)
+        val masked = if (digits.length <= 2) digits else digits.take(2) + ":" + digits.drop(2)
+        update { it.copy(weightTime = masked.ifBlank { null }) }
+    }
+
     /** 按分钟步进称重时间；还没填过就从当前时间起算。 */
     fun stepWeightTime(deltaMinutes: Int) = update { state ->
-        val base = state.weightTime
+        val base = normalizeTime(state.weightTime)
             ?.split(":")
-            ?.mapNotNull { it.toIntOrNull() }
-            ?.takeIf { it.size == 2 }
+            ?.map { it.toInt() }
             ?: java.time.LocalTime.now().let { listOf(it.hour, it.minute) }
         val next = java.time.LocalTime.of(base[0], base[1]).plusMinutes(deltaMinutes.toLong())
         state.copy(weightTime = "%02d:%02d".format(next.hour, next.minute))
+    }
+
+    /**
+     * 把「7」「754」「0754」都补成 HH:mm：
+     * 1-2 位当小时、3 位当 H:mm、4 位当 HH:mm，越界则夹到合法范围。
+     */
+    private fun normalizeTime(text: String?): String? {
+        val digits = text?.filter { it.isDigit() }.orEmpty()
+        if (digits.isEmpty()) return null
+        val hour: Int
+        val minute: Int
+        when (digits.length) {
+            1, 2 -> { hour = digits.toInt(); minute = 0 }
+            3 -> { hour = digits.first().toString().toInt(); minute = digits.drop(1).toInt() }
+            else -> { hour = digits.take(2).toInt(); minute = digits.drop(2).take(2).toInt() }
+        }
+        return "%02d:%02d".format(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
     }
 
     /** 再点一次已选中的活动水平就清空。 */
@@ -233,13 +259,15 @@ class TodayViewModel(
             dinnerKcal = kcalOf(state.dinnerKcalText),
             snackKcal = kcalOf(state.snackKcalText),
             activityLevel = state.activityLevel,
-            weightTime = state.weightTime,
+            weightTime = normalizeTime(state.weightTime),
         )
         // 全空的日期不落库；原本有内容被清空的则删掉，避免留下幽灵空行
         if (day.hasContent) repo.save(day) else repo.delete(state.date)
         _state.value = _state.value.copy(
             lastSavedAt = System.currentTimeMillis(),
             dirty = false,
+            // 输入「7」保存后显示成 07:00，避免下次打开对不上
+            weightTime = normalizeTime(state.weightTime),
         )
     }
 

@@ -8,6 +8,12 @@ import androidx.compose.foundation.layout.FlowRow
 import com.fatloss.diary.domain.model.ActivityLevel
 import com.fatloss.diary.domain.model.Energy
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -123,6 +129,7 @@ fun TodayScreen(
             onStep = viewModel::stepWeight,
             onStepTime = viewModel::stepWeightTime,
             onPickTime = { showWeightTimePicker = true },
+            onTimeChange = viewModel::setWeightTimeText,
         )
 
         EnergyCard(
@@ -460,8 +467,8 @@ private fun QuoteCard(date: LocalDate) {
     }
 }
 
-private val STEP_LABEL_WIDTH = 76.dp
-private val STEP_BUTTON_WIDTH = 58.dp
+private val STEP_LABEL_WIDTH = 72.dp
+private val STEP_BUTTON_WIDTH = 50.dp
 private const val TIME_STEP_MINUTES = 10
 
 @Composable
@@ -473,6 +480,7 @@ private fun WeightCard(
     onStep: (Double) -> Unit,
     onStepTime: (Int) -> Unit,
     onPickTime: () -> Unit,
+    onTimeChange: (String) -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -511,22 +519,20 @@ private fun WeightCard(
                     onClick = { onStepTime(-TIME_STEP_MINUTES) },
                     modifier = Modifier.width(STEP_BUTTON_WIDTH),
                 ) { Text("−") }
-                // 和体重框同款：只读输入框 + 覆盖一层点击区
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onPickTime() },
-                ) {
-                    OutlinedTextField(
-                        value = weightTime.orEmpty(),
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
-                        placeholder = { Text("未填") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Box(modifier = Modifier.matchParentSize().clickable { onPickTime() })
-                }
+                // 可直接键入（数字自动补冒号），右侧按钮仍可开时间盘
+                OutlinedTextField(
+                    value = weightTime.orEmpty(),
+                    onValueChange = onTimeChange,
+                    singleLine = true,
+                    placeholder = { Text("未填") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    trailingIcon = {
+                        IconButton(onClick = onPickTime, modifier = Modifier.size(36.dp)) {
+                            ClockGlyph()
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
                 TextButton(
                     onClick = { onStepTime(TIME_STEP_MINUTES) },
                     modifier = Modifier.width(STEP_BUTTON_WIDTH),
@@ -723,5 +729,35 @@ private fun EnergyCard(
                 )
             }
         }
+    }
+}
+/** 画一个 20dp 的时钟图标：core 图标库里没有时钟，避免为此引入整个 extended 包。 */
+@Composable
+private fun ClockGlyph() {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val stroke = size.minDimension * 0.09f
+        val radius = size.minDimension / 2 - stroke / 2
+        val center = center
+        drawCircle(
+            color = color,
+            radius = radius,
+            center = center,
+            style = Stroke(width = stroke),
+        )
+        drawLine(
+            color = color,
+            start = center,
+            end = Offset(center.x, center.y - radius * 0.55f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = center,
+            end = Offset(center.x + radius * 0.45f, center.y),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
     }
 }
