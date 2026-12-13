@@ -19,6 +19,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fatloss.diary.domain.model.DiaryDay
@@ -110,18 +113,25 @@ private fun DayRow(item: HistoryItem, unit: WeightUnit, onClick: () -> Unit) {
                 )
             }
             item.deficitKcal?.let { deficit ->
+                val tdee = item.tdeeKcal ?: 0
+                val intake = day.totalKcal
+                val accent = if (deficit >= 0) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.error
+                }
+                val muted = MaterialTheme.colorScheme.onSurfaceVariant
                 Text(
-                    text = if (deficit >= 0) {
-                        "热量缺口 $deficit 大卡"
-                    } else {
-                        "超出消耗 ${-deficit} 大卡"
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = muted)) {
+                            append("摄入 $intake · 消耗 $tdee · ")
+                        }
+                        withStyle(SpanStyle(color = accent)) {
+                            append(if (deficit >= 0) "缺口 $deficit" else "超出 ${-deficit}")
+                        }
+                        withStyle(SpanStyle(color = muted)) { append(" 大卡") }
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (deficit >= 0) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
                 )
             }
         }
