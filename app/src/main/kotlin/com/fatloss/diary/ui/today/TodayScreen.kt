@@ -1,0 +1,237 @@
+package com.fatloss.diary.ui.today
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fatloss.diary.ui.quotes.Quotes
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val dateFormatter = DateTimeFormatter.ofPattern("M月d日 EEEE", Locale.CHINA)
+private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.CHINA)
+
+@Composable
+fun TodayScreen(
+    viewModel: TodayViewModel,
+    requestDate: LocalDate?,
+    onRequestConsumed: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(requestDate) {
+        if (requestDate != null) {
+            viewModel.openDate(requestDate)
+            onRequestConsumed()
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        DateBar(
+            label = buildDateLabel(state.date),
+            canGoNext = state.canGoNext,
+            onPrevious = viewModel::previousDay,
+            onNext = viewModel::nextDay,
+        )
+
+        QuoteCard(date = state.date)
+
+        WeightCard(
+            weightText = state.weightText,
+            onWeightChange = viewModel::setWeightText,
+            onStep = viewModel::stepWeight,
+        )
+
+        MealField(
+            label = "早餐",
+            value = state.breakfast,
+            placeholder = "吃了什么？比如：两个鸡蛋、一杯豆浆",
+            onChange = viewModel::setBreakfast,
+        )
+        MealField(
+            label = "午餐",
+            value = state.lunch,
+            placeholder = "比如：鸡肉饭，饭剩了三分之一",
+            onChange = viewModel::setLunch,
+        )
+        MealField(
+            label = "晚餐",
+            value = state.dinner,
+            placeholder = "比如：半碗杂粮饭、清炒青菜、两条鱼",
+            onChange = viewModel::setDinner,
+        )
+
+        if (state.snackVisible) {
+            MealField(
+                label = "加餐",
+                value = state.snack,
+                placeholder = "下午茶、夜宵、零食…",
+                onChange = viewModel::setSnack,
+            )
+        } else {
+            TextButton(onClick = viewModel::toggleSnack) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Text(" 加餐（可选）")
+            }
+        }
+
+        MealField(
+            label = "今日总结",
+            value = state.summary,
+            placeholder = "今天感觉怎么样？哪里做得好，明天注意什么",
+            minLines = 3,
+            onChange = viewModel::setSummary,
+        )
+
+        Text(
+            text = state.lastSavedAt?.let { "已保存 " + timeFormatter.format(java.time.LocalTime.now()) } ?: " ",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private fun buildDateLabel(date: LocalDate): String {
+    val base = dateFormatter.format(date)
+    return if (date == LocalDate.now()) "$base · 今天" else base
+}
+
+@Composable
+private fun DateBar(
+    label: String,
+    canGoNext: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        IconButton(onClick = onPrevious) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "前一天")
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onNext, enabled = canGoNext) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = "后一天",
+                tint = if (canGoNext) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuoteCard(date: LocalDate) {
+    var quote by remember(date) { mutableStateOf(Quotes.forDate(date)) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "「$quote」",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            TextButton(
+                onClick = { quote = Quotes.next(quote) },
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Text("换一句")
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeightCard(
+    weightText: String,
+    onWeightChange: (String) -> Unit,
+    onStep: (Double) -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("体重", style = MaterialTheme.typography.titleSmall)
+            TextButton(onClick = { onStep(-0.1) }) { Text("−") }
+            OutlinedTextField(
+                value = weightText,
+                onValueChange = onWeightChange,
+                singleLine = true,
+                placeholder = { Text("—") },
+                suffix = { Text("kg") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f).widthIn(min = 120.dp),
+            )
+            TextButton(onClick = { onStep(0.1) }) { Text("+") }
+        }
+    }
+}
+
+@Composable
+private fun MealField(
+    label: String,
+    value: String,
+    placeholder: String,
+    minLines: Int = 2,
+    onChange: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall)
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            placeholder = { Text(placeholder, style = MaterialTheme.typography.bodySmall) },
+            minLines = minLines,
+            maxLines = 8,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}

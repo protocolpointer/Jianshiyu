@@ -1,0 +1,100 @@
+package com.fatloss.diary.data.db
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import com.fatloss.diary.domain.model.DiaryDay
+import java.time.LocalDate
+
+/**
+ * 单表存储。选 SQLiteOpenHelper 而不是 Room，是为了不引 KSP 与 Kotlin 版本的强耦合，
+ * 这个 App 只有一张表，手写 SQL 完全够用。
+ */
+class DiaryDbHelper(context: Context) :
+    SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE $TABLE (
+                $COL_DATE        TEXT PRIMARY KEY NOT NULL,
+                $COL_WEIGHT      REAL,
+                $COL_BREAKFAST   TEXT NOT NULL DEFAULT '',
+                $COL_LUNCH       TEXT NOT NULL DEFAULT '',
+                $COL_DINNER      TEXT NOT NULL DEFAULT '',
+                $COL_SNACK       TEXT NOT NULL DEFAULT '',
+                $COL_SUMMARY     TEXT NOT NULL DEFAULT '',
+                $COL_UPDATED_AT  INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+        )
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // v1 为初版，尚无迁移
+    }
+
+    fun readAll(): List<DiaryDay> {
+        val result = ArrayList<DiaryDay>()
+        readableDatabase.query(TABLE, null, null, null, null, null, "$COL_DATE DESC").use { c ->
+            val iDate = c.getColumnIndexOrThrow(COL_DATE)
+            val iWeight = c.getColumnIndexOrThrow(COL_WEIGHT)
+            val iBreakfast = c.getColumnIndexOrThrow(COL_BREAKFAST)
+            val iLunch = c.getColumnIndexOrThrow(COL_LUNCH)
+            val iDinner = c.getColumnIndexOrThrow(COL_DINNER)
+            val iSnack = c.getColumnIndexOrThrow(COL_SNACK)
+            val iSummary = c.getColumnIndexOrThrow(COL_SUMMARY)
+            val iUpdated = c.getColumnIndexOrThrow(COL_UPDATED_AT)
+            while (c.moveToNext()) {
+                result += DiaryDay(
+                    date = LocalDate.parse(c.getString(iDate)),
+                    weightKg = if (c.isNull(iWeight)) null else c.getDouble(iWeight),
+                    breakfast = c.getString(iBreakfast),
+                    lunch = c.getString(iLunch),
+                    dinner = c.getString(iDinner),
+                    snack = c.getString(iSnack),
+                    summary = c.getString(iSummary),
+                    updatedAt = c.getLong(iUpdated),
+                )
+            }
+        }
+        return result
+    }
+
+    fun upsert(day: DiaryDay) {
+        val values = ContentValues().apply {
+            put(COL_DATE, day.date.toString())
+            if (day.weightKg == null) putNull(COL_WEIGHT) else put(COL_WEIGHT, day.weightKg)
+            put(COL_BREAKFAST, day.breakfast)
+            put(COL_LUNCH, day.lunch)
+            put(COL_DINNER, day.dinner)
+            put(COL_SNACK, day.snack)
+            put(COL_SUMMARY, day.summary)
+            put(COL_UPDATED_AT, day.updatedAt)
+        }
+        writableDatabase.insertWithOnConflict(TABLE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun delete(date: LocalDate) {
+        writableDatabase.delete(TABLE, "$COL_DATE = ?", arrayOf(date.toString()))
+    }
+
+    fun clearAll() {
+        writableDatabase.delete(TABLE, null, null)
+    }
+
+    private companion object {
+        const val DB_NAME = "fatloss.db"
+        const val DB_VERSION = 1
+        const val TABLE = "daily_log"
+        const val COL_DATE = "date"
+        const val COL_WEIGHT = "weight_kg"
+        const val COL_BREAKFAST = "breakfast"
+        const val COL_LUNCH = "lunch"
+        const val COL_DINNER = "dinner"
+        const val COL_SNACK = "snack"
+        const val COL_SUMMARY = "summary"
+        const val COL_UPDATED_AT = "updated_at"
+    }
+}

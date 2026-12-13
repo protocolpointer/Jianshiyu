@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   构建 Debug APK，装进 MuMu 模拟器并截图。
 

@@ -1,0 +1,136 @@
+package com.fatloss.diary.ui.today
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.fatloss.diary.data.DiaryRepository
+import com.fatloss.diary.domain.model.DiaryDay
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+data class TodayUiState(
+    val date: LocalDate,
+    val weightText: String = "",
+    val breakfast: String = "",
+    val lunch: String = "",
+    val dinner: String = "",
+    val snack: String = "",
+    val summary: String = "",
+    val canGoNext: Boolean = false,
+    val lastSavedAt: Long? = null,
+    val snackVisible: Boolean = false,
+) {
+    val weightKg: Double?
+        get() = weightText.toDoubleOrNull()?.takeIf { it in 20.0..300.0 }
+}
+
+class TodayViewModel(private val repo: DiaryRepository) : ViewModel() {
+
+    private val _state = MutableStateFlow(TodayUiState(date = LocalDate.now(), canGoNext = false))
+    val state: StateFlow<TodayUiState> = _state.asStateFlow()
+
+    private var saveJob: Job? = null
+    private var loaded = false
+
+    init {
+        viewModelScope.launch {
+            repo.ensureLoaded()
+            loaded = true
+            load(_state.value.date)
+        }
+    }
+
+    /** 外部（历史列表）请求打开某一天。 */
+    fun openDate(date: LocalDate) {
+        if (!loaded) return
+        if (date == _state.value.date) return
+        flushAndLoad(date)
+    }
+
+    fun previousDay() = flushAndLoad(_state.value.date.minusDays(1))
+
+    fun nextDay() {
+        val next = _state.value.date.plusDays(1)
+        if (next.isAfter(LocalDate.now())) return
+        flushAndLoad(next)
+    }
+
+    fun setWeightText(text: String) {
+        val filtered = text.filter { it.isDigit() || it == '.' }.take(5)
+        update { it.copy(weightText = filtered) }
+    }
+
+    fun stepWeight(delta: Double) {
+        val current = _state.value.weightKg ?: return
+        val next = (current + delta).coerceIn(20.0, 300.0)
+        update { it.copy(weightText = formatWeight(next)) }
+    }
+
+    fun setBreakfast(text: String) = update { it.copy(breakfast = text) }
+    fun setLunch(text: String) = update { it.copy(lunch = text) }
+    fun setDinner(text: String) = update { it.copy(dinner = text) }
+    fun setSnack(text: String) = update { it.copy(snack = text) }
+    fun setSummary(text: String) = update { it.copy(summary = text) }
+
+    fun toggleSnack() = update { it.copy(snackVisible = !it.snackVisible) }
+
+    private fun update(transform: (TodayUiState) -> TodayUiState) {
+        _state.value = transform(_state.value)
+        scheduleSave()
+    }
+
+    /** 停止输入 600ms 后落库，避免每敲一个字符写一次。 */
+    private fun scheduleSave() {
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch {
+            delay(600)
+            persist(_state.value)
+        }
+    }
+
+    private suspend fun persist(state: TodayUiState) {
+        repo.save(
+            DiaryDay(
+                date = state.date,
+                weightKg = state.weightKg,
+                breakfast = state.breakfast,
+                lunch = state.lunch,
+                dinner = state.dinner,
+                snack = state.snack,
+                summary = state.summary,
+            )
+        )
+        _state.value = _state.value.copy(lastSavedAt = System.currentTimeMillis())
+    }
+
+    private fun flushAndLoad(date: LocalDate) {
+        saveJob?.cancel()
+        viewModelScope.launch {
+            persist(_state.value)
+            load(date)
+        }
+    }
+
+    private fun load(date: LocalDate) {
+        val day = repo.dayOrEmpty(date)
+        _state.value = TodayUiState(
+            date = date,
+            weightText = day.weightKg?.let { formatWeight(it) } ?: "",
+            breakfast = day.breakfast,
+            lunch = day.lunch,
+            dinner = day.dinner,
+            snack = day.snack,
+            summary = day.summary,
+            canGoNext = date.isBefore(LocalDate.now()),
+            lastSavedAt = null,
+            snackVisible = day.snack.isNotBlank(),
+        )
+    }
+
+    private fun formatWeight(value: Double): String =
+        if (value == value.toLong().toDouble()) value.toLong().toString() else String.format("%.1f", value)
+}
