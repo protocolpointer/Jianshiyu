@@ -251,17 +251,34 @@ class TodayViewModel(
         }
     }
 
-    /** 把识别出的总热量填进对应餐次的输入框。 */
+    /**
+     * 把识别结果填进对应餐次。
+     *
+     * 热量总是覆盖；文字只在原本为空时写入食物清单——
+     * 你已经写过「半碗杂粮饭、清炒青菜」就别被模型的措辞盖掉。
+     */
     fun applyAnalysisKcal() {
         val state = _state.value
         val slot = state.analysisSlot ?: return
-        val kcal = state.analysis?.totalKcal ?: return
-        val text = kcal.toString()
+        val analysis = state.analysis ?: return
+        val kcalText = analysis.totalKcal.toString()
+        val foodsText = analysis.foods.joinToString("、") { it.name }
+
+        fun slotText(current: String): String = when {
+            current.isNotBlank() -> current
+            foodsText.isNotBlank() -> foodsText
+            else -> current
+        }
+
         _state.value = state.copy(
-            breakfastKcalText = if (slot == MealSlot.BREAKFAST) text else state.breakfastKcalText,
-            lunchKcalText = if (slot == MealSlot.LUNCH) text else state.lunchKcalText,
-            dinnerKcalText = if (slot == MealSlot.DINNER) text else state.dinnerKcalText,
-            snackKcalText = if (slot == MealSlot.SNACK) text else state.snackKcalText,
+            breakfastKcalText = if (slot == MealSlot.BREAKFAST) kcalText else state.breakfastKcalText,
+            lunchKcalText = if (slot == MealSlot.LUNCH) kcalText else state.lunchKcalText,
+            dinnerKcalText = if (slot == MealSlot.DINNER) kcalText else state.dinnerKcalText,
+            snackKcalText = if (slot == MealSlot.SNACK) kcalText else state.snackKcalText,
+            breakfast = if (slot == MealSlot.BREAKFAST) slotText(state.breakfast) else state.breakfast,
+            lunch = if (slot == MealSlot.LUNCH) slotText(state.lunch) else state.lunch,
+            dinner = if (slot == MealSlot.DINNER) slotText(state.dinner) else state.dinner,
+            snack = if (slot == MealSlot.SNACK) slotText(state.snack) else state.snack,
             analysis = null,
             analysisError = null,
             analysisMissingKey = false,

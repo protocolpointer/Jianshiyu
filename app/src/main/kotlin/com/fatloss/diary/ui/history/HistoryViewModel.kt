@@ -28,6 +28,8 @@ data class HistoryItem(
     val tdeeKcal: Int?,
     /** 总消耗 − 摄入；只在当天记了热量时才有意义。 */
     val deficitKcal: Int?,
+    /** 数据可疑时的一句提示，正常为 null。 */
+    val note: String? = null,
 )
 
 data class HistoryUiState(
@@ -37,6 +39,16 @@ data class HistoryUiState(
     val streak: Int = 0,
     val unit: WeightUnit = WeightUnit.KG,
 )
+
+/** 一天只记了不到这个数，基本可以断定是漏记，而不是真吃这么点。 */
+private const val LOW_INTAKE_KCAL = 800
+
+private fun intakeNote(day: DiaryDay, intake: Int): String? = when {
+    intake in 1 until LOW_INTAKE_KCAL -> "摄入偏低，可能没记全"
+    intake == 0 && (day.breakfast.isNotBlank() || day.lunch.isNotBlank() ||
+        day.dinner.isNotBlank() || day.snack.isNotBlank()) -> "没记热量，缺口未计入"
+    else -> null
+}
 
 class HistoryViewModel(
     repo: DiaryRepository,
@@ -61,6 +73,7 @@ class HistoryViewModel(
                 tdeeKcal = tdee,
                 // 没记热量就不给缺口，否则会显示一个「整天没吃」的假缺口
                 deficitKcal = if (tdee != null && intake > 0) tdee - intake else null,
+                note = intakeNote(day, intake),
             )
         }.sortedByDescending { it.day.date }
 

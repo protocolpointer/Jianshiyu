@@ -142,6 +142,13 @@ private fun DayRow(item: HistoryItem, unit: WeightUnit, onClick: () -> Unit) {
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
+            item.note?.let { note ->
+                Text(
+                    text = "· $note",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

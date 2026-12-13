@@ -25,3 +25,9 @@ build-androidtest.log
 # JVM 崩溃日志
 hs_err_pid*.log
 replay_pid*.log
+
+# 正式包签名材料，绝不入库
+keystore.properties
+keystore/
+*.jks
+*.keystore
