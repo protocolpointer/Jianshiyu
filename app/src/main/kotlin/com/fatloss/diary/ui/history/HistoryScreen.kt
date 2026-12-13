@@ -27,8 +27,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val rowDateFormatter = DateTimeFormatter.ofPattern("M月d日", Locale.CHINA)
-private val rowDateFormatterWithYear = DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA)
+private val rowDateFormatter = DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA)
 
 @Composable
 fun HistoryScreen(
@@ -86,11 +85,7 @@ private fun DayRow(day: DiaryDay, unit: WeightUnit, onClick: () -> Unit) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = if (day.date.year == LocalDate.now().year) {
-                        rowDateFormatter.format(day.date)
-                    } else {
-                        rowDateFormatterWithYear.format(day.date)
-                    },
+                    text = rowDateFormatter.format(day.date),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )
