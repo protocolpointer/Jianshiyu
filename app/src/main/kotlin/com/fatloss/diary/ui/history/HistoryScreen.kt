@@ -37,7 +37,7 @@ fun HistoryScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    if (state.days.isEmpty()) {
+    if (state.items.isEmpty()) {
         EmptyHistory(modifier)
         return
     }
@@ -48,8 +48,12 @@ fun HistoryScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { StatsCard(state) }
-        items(state.days, key = { it.date.toEpochDay() }) { day ->
-            DayRow(day = day, unit = state.unit, onClick = { onOpenDay(day.date) })
+        items(state.items, key = { it.day.date.toEpochDay() }) { item ->
+            DayRow(
+                item = item,
+                unit = state.unit,
+                onClick = { onOpenDay(item.day.date) },
+            )
         }
     }
 }
@@ -80,7 +84,8 @@ private fun StatItem(label: String, value: String) {
 }
 
 @Composable
-private fun DayRow(day: DiaryDay, unit: WeightUnit, onClick: () -> Unit) {
+private fun DayRow(item: HistoryItem, unit: WeightUnit, onClick: () -> Unit) {
+    val day = item.day
     Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -102,6 +107,21 @@ private fun DayRow(day: DiaryDay, unit: WeightUnit, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            item.deficitKcal?.let { deficit ->
+                Text(
+                    text = if (deficit >= 0) {
+                        "热量缺口 $deficit 大卡"
+                    } else {
+                        "超出消耗 ${-deficit} 大卡"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (deficit >= 0) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
                 )
             }
         }

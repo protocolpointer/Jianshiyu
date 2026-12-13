@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fatloss.diary.data.DiaryRepository
 import com.fatloss.diary.data.ProfileRepository
+import com.fatloss.diary.domain.model.Bmr
 import com.fatloss.diary.domain.model.DiaryDay
+import com.fatloss.diary.domain.model.Energy
 import com.fatloss.diary.domain.model.WeightUnit
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,8 +16,21 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
+/**
+ * 记录列表的一行：原始记录 + 当天估算的总消耗与热量缺口。
+ *
+ * 总消耗用「当天为止最近的体重」推算，而不是拿今天的体重去套几个月前，
+ * 否则早期数据会算出一个偏低的缺口。
+ */
+data class HistoryItem(
+    val day: DiaryDay,
+    val tdeeKcal: Int?,
+    /** 总消耗 − 摄入；只在当天记了热量时才有意义。 */
+    val deficitKcal: Int?,
+)
+
 data class HistoryUiState(
-    val days: List<DiaryDay> = emptyList(),
+    val items: List<HistoryItem> = emptyList(),
     val totalDays: Int = 0,
     val thisWeek: Int = 0,
     val streak: Int = 0,
@@ -28,9 +43,24 @@ class HistoryViewModel(
 ) : ViewModel() {
 
     val state: StateFlow<HistoryUiState> = combine(repo.days, profiles.profile) { snapshot, profile ->
-        val filled = snapshot.values.filter { it.hasContent }.sortedByDescending { it.date }
-        val byDate = filled.associateBy { it.date }
+        val filled = snapshot.values.filter { it.hasContent }.sortedBy { it.date }
 
+        // 逐日推进「最近的体重」，给每天算当天的总消耗
+        var lastKnownWeight: Double? = null
+        val items = filled.map { day ->
+            if (day.weightKg != null) lastKnownWeight = day.weightKg
+            val bmr = Bmr.of(lastKnownWeight, profile.heightCm, profile.age, profile.sex)
+            val tdee = Energy.tdee(bmr, profile.activityLevel)
+            val intake = day.totalKcal
+            HistoryItem(
+                day = day,
+                tdeeKcal = tdee,
+                // 没记热量就不给缺口，否则会显示一个「整天没吃」的假缺口
+                deficitKcal = if (tdee != null && intake > 0) tdee - intake else null,
+            )
+        }.sortedByDescending { it.day.date }
+
+        val byDate = filled.associateBy { it.date }
         val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
         var streak = 0
@@ -42,7 +72,7 @@ class HistoryViewModel(
         }
 
         HistoryUiState(
-            days = filled,
+            items = items,
             totalDays = filled.size,
             thisWeek = filled.count { !it.date.isBefore(monday) },
             streak = streak,
