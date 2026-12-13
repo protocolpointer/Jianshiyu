@@ -28,7 +28,20 @@ data class TodayUiState(
     val dirty: Boolean = false,
     /** 想切到这一天，但因为没保存而先问一下。 */
     val pendingDate: LocalDate? = null,
+    val breakfastKcalText: String = "",
+    val lunchKcalText: String = "",
+    val dinnerKcalText: String = "",
+    val snackKcalText: String = "",
 ) {
+    private fun kcalOf(text: String): Int? =
+        text.toIntOrNull()?.takeIf { it in 0..20000 }
+
+    /** 当天总摄入（含加餐）。一个都没填时是 0。 */
+    val totalKcal: Int
+        get() = (kcalOf(breakfastKcalText) ?: 0) +
+            (kcalOf(lunchKcalText) ?: 0) +
+            (kcalOf(dinnerKcalText) ?: 0) +
+            (kcalOf(snackKcalText) ?: 0)
     /** 这一天是否写过任何内容，决定「删除」按钮是否可用。 */
     val hasContent: Boolean
         get() = weightKg != null ||
@@ -136,6 +149,11 @@ class TodayViewModel(
     fun setSnack(text: String) = update { it.copy(snack = clamp(text)) }
     fun setSummary(text: String) = update { it.copy(summary = clamp(text)) }
 
+    fun setBreakfastKcal(text: String) = update { it.copy(breakfastKcalText = sanitizeKcal(text)) }
+    fun setLunchKcal(text: String) = update { it.copy(lunchKcalText = sanitizeKcal(text)) }
+    fun setDinnerKcal(text: String) = update { it.copy(dinnerKcalText = sanitizeKcal(text)) }
+    fun setSnackKcal(text: String) = update { it.copy(snackKcalText = sanitizeKcal(text)) }
+
     fun toggleSnack() = update { it.copy(snackVisible = !it.snackVisible) }
 
     /** 清空并收起加餐栏。 */
@@ -165,6 +183,10 @@ class TodayViewModel(
             dinner = clamp(state.dinner),
             snack = clamp(state.snack),
             summary = clamp(state.summary),
+            breakfastKcal = kcalOf(state.breakfastKcalText),
+            lunchKcal = kcalOf(state.lunchKcalText),
+            dinnerKcal = kcalOf(state.dinnerKcalText),
+            snackKcal = kcalOf(state.snackKcalText),
         )
         // 全空的日期不落库；原本有内容被清空的则删掉，避免留下幽灵空行
         if (day.hasContent) repo.save(day) else repo.delete(state.date)
@@ -191,6 +213,10 @@ class TodayViewModel(
             unit = unit,
             dirty = false,
             pendingDate = null,
+            breakfastKcalText = day.breakfastKcal?.toString() ?: "",
+            lunchKcalText = day.lunchKcal?.toString() ?: "",
+            dinnerKcalText = day.dinnerKcal?.toString() ?: "",
+            snackKcalText = day.snackKcal?.toString() ?: "",
         )
     }
 
@@ -200,6 +226,10 @@ class TodayViewModel(
     companion object {
         const val MAX_TEXT_LENGTH = 512
     }
+
+    private fun sanitizeKcal(text: String): String = text.filter { it.isDigit() }.take(5)
+
+    private fun kcalOf(text: String): Int? = text.toIntOrNull()?.takeIf { it in 0..20000 }
 
     private fun clamp(text: String): String =
         if (text.length <= MAX_TEXT_LENGTH) text else text.take(MAX_TEXT_LENGTH)

@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.fatloss.diary.domain.model.BmiCategory
+import com.fatloss.diary.domain.model.Sex
 import com.fatloss.diary.domain.model.WeightUnit
 
 private val underweightColor = Color(0xFF5B9BD5)
@@ -43,6 +44,8 @@ private fun BmiCategory.color(): Color = when (this) {
 fun BodyCard(
     state: ProfileUiState,
     onHeightChange: (String) -> Unit,
+    onAgeChange: (String) -> Unit,
+    onSexChange: (Sex) -> Unit,
     onUnitChange: (WeightUnit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -112,6 +115,51 @@ fun BodyCard(
             state.heightError?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Sex.entries.forEach { option ->
+                    FilterChip(
+                        selected = state.sex == option,
+                        onClick = { onSexChange(option) },
+                        label = { Text(option.label) },
+                    )
+                }
+                OutlinedTextField(
+                    value = state.ageText,
+                    onValueChange = onAgeChange,
+                    label = { Text("年龄") },
+                    suffix = { Text("岁") },
+                    singleLine = true,
+                    isError = state.ageError != null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.width(130.dp),
+                )
+            }
+
+            state.ageError?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+
+            state.bmrKcal?.let { bmr ->
+                Text(
+                    text = "基础代谢参考 ≈ $bmr 大卡/天",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "按 Mifflin-St Jeor 公式、当前体重估算，不含活动消耗，误差约 ±10%",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } ?: Text(
+                text = "填好身高、性别、年龄后显示基础代谢参考值",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             if (state.bmi != null) {
                 BmiScale(active = state.bmi.category)

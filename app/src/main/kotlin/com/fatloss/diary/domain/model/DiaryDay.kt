@@ -4,6 +4,7 @@ import java.time.LocalDate
 
 /**
  * 一天的记录。日期是主键，一天只有一条，重复保存即覆盖。
+ * 每个餐次除了文字，还可以单独记一个热量（大卡）。
  */
 data class DiaryDay(
     val date: LocalDate,
@@ -14,6 +15,10 @@ data class DiaryDay(
     val snack: String = "",
     val summary: String = "",
     val updatedAt: Long = 0L,
+    val breakfastKcal: Int? = null,
+    val lunchKcal: Int? = null,
+    val dinnerKcal: Int? = null,
+    val snackKcal: Int? = null,
 ) {
     /** 是否写过任何内容；全空的行不进入历史列表。 */
     val hasContent: Boolean
@@ -22,7 +27,13 @@ data class DiaryDay(
             lunch.isNotBlank() ||
             dinner.isNotBlank() ||
             snack.isNotBlank() ||
-            summary.isNotBlank()
+            summary.isNotBlank() ||
+            totalKcal > 0
+
+    /** 当天总摄入；一个都没填时为 0。 */
+    val totalKcal: Int
+        get() = (breakfastKcal ?: 0) + (lunchKcal ?: 0) +
+            (dinnerKcal ?: 0) + (snackKcal ?: 0)
 
     /** 历史列表里的一行摘要：优先总结，否则拼三餐首行。 */
     val preview: String

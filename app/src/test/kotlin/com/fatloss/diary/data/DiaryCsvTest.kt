@@ -25,7 +25,11 @@ class DiaryCsvTest {
         val csv = DiaryCsv.export(listOf(day()))
         val lines = csv.trim().split("\r\n")
         assertEquals(2, lines.size)
-        assertEquals("date,weight_kg,breakfast,lunch,dinner,snack,summary", lines[0])
+        assertEquals(
+            "date,weight_kg,breakfast,lunch,dinner,snack,summary," +
+                "breakfast_kcal,lunch_kcal,dinner_kcal,snack_kcal",
+            lines[0],
+        )
         assertTrue(lines[1].startsWith("2026-12-13,78.3,"))
     }
 

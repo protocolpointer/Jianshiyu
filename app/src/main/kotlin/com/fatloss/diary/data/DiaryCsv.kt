@@ -10,7 +10,10 @@ import java.time.format.DateTimeParseException
  */
 object DiaryCsv {
 
-    private val HEADER = listOf("date", "weight_kg", "breakfast", "lunch", "dinner", "snack", "summary")
+    private val HEADER = listOf(
+        "date", "weight_kg", "breakfast", "lunch", "dinner", "snack", "summary",
+        "breakfast_kcal", "lunch_kcal", "dinner_kcal", "snack_kcal",
+    )
 
     fun export(days: List<DiaryDay>): String {
         val builder = StringBuilder()
@@ -24,6 +27,10 @@ object DiaryCsv {
                 day.dinner,
                 day.snack,
                 day.summary,
+                day.breakfastKcal?.toString() ?: "",
+                day.lunchKcal?.toString() ?: "",
+                day.dinnerKcal?.toString() ?: "",
+                day.snackKcal?.toString() ?: "",
             )
             builder.append(row.joinToString(",") { escape(it) }).append("\r\n")
         }
@@ -49,6 +56,10 @@ object DiaryCsv {
                 dinner = row.getOrNull(4).orEmpty(),
                 snack = row.getOrNull(5).orEmpty(),
                 summary = row.getOrNull(6).orEmpty(),
+                breakfastKcal = row.getOrNull(7)?.trim()?.toIntOrNull(),
+                lunchKcal = row.getOrNull(8)?.trim()?.toIntOrNull(),
+                dinnerKcal = row.getOrNull(9)?.trim()?.toIntOrNull(),
+                snackKcal = row.getOrNull(10)?.trim()?.toIntOrNull(),
             )
         }
         return result

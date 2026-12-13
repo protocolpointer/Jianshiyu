@@ -8,6 +8,8 @@ import com.fatloss.diary.data.GoalRepository
 import com.fatloss.diary.data.ProfileRepository
 import com.fatloss.diary.domain.model.Bmi
 import com.fatloss.diary.domain.model.BmiResult
+import com.fatloss.diary.domain.model.Bmr
+import com.fatloss.diary.domain.model.Sex
 import com.fatloss.diary.domain.model.WeightUnit
 import com.fatloss.diary.reminder.ReminderScheduler
 import kotlinx.coroutines.Job
@@ -30,6 +32,19 @@ data class ProfileUiState(
     val reminderText: String = "20:30",
     val reminderHour: Int = 20,
     val reminderMinute: Int = 30,
+    val sex: Sex? = null,
+    val ageText: String = "",
+    /** 参考基础代谢（大卡）；资料不全时为 null。 */
+    val bmrKcal: Int? = null,
+    val ageError: String? = null,
+)
+
+/** 正在输入、还没落库的草稿。null 表示跟随已保存的值。 */
+private data class Drafts(
+    val height: String? = null,
+    val heightError: String? = null,
+    val age: String? = null,
+    val ageError: String? = null,
 )
 
 class ProfileViewModel(
@@ -39,33 +54,35 @@ class ProfileViewModel(
     private val appContext: Context,
 ) : ViewModel() {
 
-    /** null 表示跟随已保存的身高；有值表示用户正在输入。 */
-    private val heightDraft = MutableStateFlow<String?>(null)
-    private val heightError = MutableStateFlow<String?>(null)
-    private var saveJob: Job? = null
+    private val drafts = MutableStateFlow(Drafts())
+    private var heightJob: Job? = null
+    private var ageJob: Job? = null
 
     val state: StateFlow<ProfileUiState> = combine(
         profiles.profile,
         diary.days,
         goals.goal,
-        heightDraft,
-        heightError,
-    ) { profile, days, goal, draft, error ->
+        drafts,
+    ) { profile, days, goal, draft ->
         val current = days.values
             .filter { it.weightKg != null }
             .maxByOrNull { it.date }
             ?.weightKg
         ProfileUiState(
-            heightText = draft ?: profile.heightCm?.let { "%.0f".format(it) } ?: "",
+            heightText = draft.height ?: profile.heightCm?.let { "%.0f".format(it) } ?: "",
             unit = profile.unit,
             currentWeightKg = current,
             bmi = Bmi.of(current, profile.heightCm),
             goalBmi = Bmi.of(goal?.goalWeightKg, profile.heightCm),
-            heightError = error,
+            heightError = draft.heightError,
             reminderEnabled = profile.reminderEnabled,
             reminderText = profile.reminderText,
             reminderHour = profile.reminderHour,
             reminderMinute = profile.reminderMinute,
+            sex = profile.sex,
+            ageText = draft.age ?: profile.age?.toString() ?: "",
+            bmrKcal = Bmr.of(current, profile.heightCm, profile.age, profile.sex),
+            ageError = draft.ageError,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -82,6 +99,34 @@ class ProfileViewModel(
 
     fun setUnit(unit: WeightUnit) {
         viewModelScope.launch { profiles.setUnit(unit) }
+    }
+
+    /** 再点一次已选中的性别就取消选择。 */
+    fun setSex(sex: Sex) {
+        viewModelScope.launch {
+            val current = profiles.profile.value.sex
+            profiles.setSex(if (current == sex) null else sex)
+        }
+    }
+
+    fun setHeightText(text: String) {
+        val filtered = text.filter { it.isDigit() }.take(3)
+        drafts.value = drafts.value.copy(height = filtered, heightError = null)
+        heightJob?.cancel()
+        heightJob = viewModelScope.launch {
+            delay(700)
+            commitHeight(filtered)
+        }
+    }
+
+    fun setAgeText(text: String) {
+        val filtered = text.filter { it.isDigit() }.take(3)
+        drafts.value = drafts.value.copy(age = filtered, ageError = null)
+        ageJob?.cancel()
+        ageJob = viewModelScope.launch {
+            delay(700)
+            commitAge(filtered)
+        }
     }
 
     fun setReminderEnabled(enabled: Boolean) {
@@ -106,29 +151,35 @@ class ProfileViewModel(
         }
     }
 
-    fun setHeightText(text: String) {
-        val filtered = text.filter { it.isDigit() }.take(3)
-        heightDraft.value = filtered
-        heightError.value = null
-        saveJob?.cancel()
-        saveJob = viewModelScope.launch {
-            delay(700)
-            commitHeight(filtered)
-        }
-    }
-
     private suspend fun commitHeight(text: String) {
         if (text.isBlank()) {
             profiles.setHeight(null)
-            heightDraft.value = null
+            drafts.value = drafts.value.copy(height = null)
             return
         }
         val value = text.toDoubleOrNull()
         if (!Bmi.isValidHeight(value)) {
-            heightError.value = "身高请填 ${Bmi.MIN_HEIGHT_CM.toInt()}–${Bmi.MAX_HEIGHT_CM.toInt()} cm"
+            drafts.value = drafts.value.copy(
+                heightError = "身高请填 ${Bmi.MIN_HEIGHT_CM.toInt()}–${Bmi.MAX_HEIGHT_CM.toInt()} cm",
+            )
             return
         }
         profiles.setHeight(value)
-        heightDraft.value = null
+        drafts.value = drafts.value.copy(height = null, heightError = null)
+    }
+
+    private suspend fun commitAge(text: String) {
+        if (text.isBlank()) {
+            profiles.setAge(null)
+            drafts.value = drafts.value.copy(age = null)
+            return
+        }
+        val value = text.toIntOrNull()
+        if (!Bmr.isValidAge(value)) {
+            drafts.value = drafts.value.copy(ageError = "年龄请填 ${Bmr.MIN_AGE}–${Bmr.MAX_AGE}")
+            return
+        }
+        profiles.setAge(value)
+        drafts.value = drafts.value.copy(age = null, ageError = null)
     }
 }

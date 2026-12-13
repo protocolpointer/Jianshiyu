@@ -1,12 +1,17 @@
 package com.fatloss.diary.ui.today
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -112,18 +117,24 @@ fun TodayScreen(
             label = "早餐",
             value = state.breakfast,
             placeholder = "吃了什么？比如：两个鸡蛋、一杯豆浆",
+            kcalValue = state.breakfastKcalText,
+            onKcalChange = viewModel::setBreakfastKcal,
             onChange = viewModel::setBreakfast,
         )
         MealField(
             label = "午餐",
             value = state.lunch,
             placeholder = "比如：鸡肉饭，饭剩了三分之一",
+            kcalValue = state.lunchKcalText,
+            onKcalChange = viewModel::setLunchKcal,
             onChange = viewModel::setLunch,
         )
         MealField(
             label = "晚餐",
             value = state.dinner,
             placeholder = "比如：半碗杂粮饭、清炒青菜、两条鱼",
+            kcalValue = state.dinnerKcalText,
+            onKcalChange = viewModel::setDinnerKcal,
             onChange = viewModel::setDinner,
         )
 
@@ -132,6 +143,8 @@ fun TodayScreen(
                 label = "加餐",
                 value = state.snack,
                 placeholder = "下午茶、夜宵、零食…",
+                kcalValue = state.snackKcalText,
+                onKcalChange = viewModel::setSnackKcal,
                 onChange = viewModel::setSnack,
                 trailing = {
                     TextButton(onClick = viewModel::clearSnack) {
@@ -150,10 +163,30 @@ fun TodayScreen(
             label = "今日总结",
             value = state.summary,
             placeholder = "今天感觉怎么样？哪里做得好，明天注意什么",
+            kcalValue = "",
+            onKcalChange = {},
+            hiddenKcal = true,
             minLines = 3,
             onChange = viewModel::setSummary,
         )
 
+        if (state.totalKcal > 0) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "今日总摄入",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "${state.totalKcal} 大卡",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
         Text(
             text = when {
                 state.dirty -> "有未保存的修改，点「保存」才会写进记录"
@@ -398,6 +431,9 @@ private fun MealField(
     label: String,
     value: String,
     placeholder: String,
+    kcalValue: String,
+    onKcalChange: (String) -> Unit,
+    hiddenKcal: Boolean = false,
     minLines: Int = 2,
     trailing: (@Composable () -> Unit)? = null,
     onChange: (String) -> Unit,
@@ -417,6 +453,7 @@ private fun MealField(
                     },
                 )
             }
+            if (!hiddenKcal) KcalInput(value = kcalValue, onChange = onKcalChange)
             trailing?.invoke()
         }
         OutlinedTextField(
@@ -426,6 +463,59 @@ private fun MealField(
             minLines = minLines,
             maxLines = 8,
             modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** 餐次右侧的紧凑热量输入框：一行文字，不占半屏。 */
+@Composable
+private fun KcalInput(value: String, onChange: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .padding(start = 12.dp)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+                shape = RoundedCornerShape(10.dp),
+            )
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "热量",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                textAlign = TextAlign.End,
+                color = MaterialTheme.colorScheme.onSurface,
+            ),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier
+                .width(52.dp)
+                .padding(horizontal = 6.dp),
+            decorationBox = { innerTextField ->
+                Box(contentAlignment = Alignment.CenterEnd) {
+                    if (value.isBlank()) {
+                        Text(
+                            text = "0",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    innerTextField()
+                }
+            },
+        )
+        Text(
+            text = "大卡",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

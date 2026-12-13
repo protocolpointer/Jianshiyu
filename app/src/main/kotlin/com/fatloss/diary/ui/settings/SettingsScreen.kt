@@ -108,6 +108,8 @@ fun SettingsScreen(
         BodyCard(
             state = profileState,
             onHeightChange = profileViewModel::setHeightText,
+            onAgeChange = profileViewModel::setAgeText,
+            onSexChange = profileViewModel::setSex,
             onUnitChange = profileViewModel::setUnit,
         )
 

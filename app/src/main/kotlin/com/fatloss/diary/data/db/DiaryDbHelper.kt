@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import com.fatloss.diary.domain.model.DiaryDay
 import com.fatloss.diary.domain.model.Goal
 import com.fatloss.diary.domain.model.Profile
+import com.fatloss.diary.domain.model.Sex
 import com.fatloss.diary.domain.model.WeightUnit
 import java.time.LocalDate
 
@@ -30,6 +31,8 @@ class DiaryDbHelper(context: Context) :
         if (oldVersion < 3) createProfile(db)
         // v4 给已存在的 profile 表补提醒相关列
         if (oldVersion >= 3 && oldVersion < 4) addReminderColumns(db)
+        // v5 增加性别年龄与每餐热量
+        if (oldVersion < 5) addKcalAndBodyColumns(db, oldVersion)
     }
 
     private fun createDailyLog(db: SQLiteDatabase) {
@@ -43,7 +46,11 @@ class DiaryDbHelper(context: Context) :
                 $COL_DINNER      TEXT NOT NULL DEFAULT '',
                 $COL_SNACK       TEXT NOT NULL DEFAULT '',
                 $COL_SUMMARY     TEXT NOT NULL DEFAULT '',
-                $COL_UPDATED_AT  INTEGER NOT NULL DEFAULT 0
+                $COL_UPDATED_AT  INTEGER NOT NULL DEFAULT 0,
+                $COL_BREAKFAST_KCAL INTEGER,
+                $COL_LUNCH_KCAL     INTEGER,
+                $COL_DINNER_KCAL    INTEGER,
+                $COL_SNACK_KCAL     INTEGER
             )
             """.trimIndent()
         )
@@ -72,7 +79,9 @@ class DiaryDbHelper(context: Context) :
                 $COL_WEIGHT_UNIT      TEXT NOT NULL DEFAULT 'KG',
                 $COL_REMINDER_ON      INTEGER NOT NULL DEFAULT 0,
                 $COL_REMINDER_HOUR    INTEGER NOT NULL DEFAULT 20,
-                $COL_REMINDER_MINUTE  INTEGER NOT NULL DEFAULT 30
+                $COL_REMINDER_MINUTE  INTEGER NOT NULL DEFAULT 30,
+                $COL_SEX              TEXT,
+                $COL_AGE              INTEGER
             )
             """.trimIndent()
         )
@@ -82,6 +91,19 @@ class DiaryDbHelper(context: Context) :
         db.execSQL("ALTER TABLE $TABLE_PROFILE ADD COLUMN $COL_REMINDER_ON INTEGER NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE $TABLE_PROFILE ADD COLUMN $COL_REMINDER_HOUR INTEGER NOT NULL DEFAULT 20")
         db.execSQL("ALTER TABLE $TABLE_PROFILE ADD COLUMN $COL_REMINDER_MINUTE INTEGER NOT NULL DEFAULT 30")
+    }
+
+    private fun addKcalAndBodyColumns(db: SQLiteDatabase, oldVersion: Int) {
+        // daily_log 的热量列
+        db.execSQL("ALTER TABLE $TABLE ADD COLUMN $COL_BREAKFAST_KCAL INTEGER")
+        db.execSQL("ALTER TABLE $TABLE ADD COLUMN $COL_LUNCH_KCAL INTEGER")
+        db.execSQL("ALTER TABLE $TABLE ADD COLUMN $COL_DINNER_KCAL INTEGER")
+        db.execSQL("ALTER TABLE $TABLE ADD COLUMN $COL_SNACK_KCAL INTEGER")
+        // profile 的性别年龄：v3 之前表刚建（已含新列），只有 v3/v4 需要补
+        if (oldVersion >= 3) {
+            db.execSQL("ALTER TABLE $TABLE_PROFILE ADD COLUMN $COL_SEX TEXT")
+            db.execSQL("ALTER TABLE $TABLE_PROFILE ADD COLUMN $COL_AGE INTEGER")
+        }
     }
 
     fun readAll(): List<DiaryDay> {
@@ -95,6 +117,10 @@ class DiaryDbHelper(context: Context) :
             val iSnack = c.getColumnIndexOrThrow(COL_SNACK)
             val iSummary = c.getColumnIndexOrThrow(COL_SUMMARY)
             val iUpdated = c.getColumnIndexOrThrow(COL_UPDATED_AT)
+            val iBk = c.getColumnIndexOrThrow(COL_BREAKFAST_KCAL)
+            val iLk = c.getColumnIndexOrThrow(COL_LUNCH_KCAL)
+            val iDk = c.getColumnIndexOrThrow(COL_DINNER_KCAL)
+            val iSk = c.getColumnIndexOrThrow(COL_SNACK_KCAL)
             while (c.moveToNext()) {
                 result += DiaryDay(
                     date = LocalDate.parse(c.getString(iDate)),
@@ -105,6 +131,10 @@ class DiaryDbHelper(context: Context) :
                     snack = c.getString(iSnack),
                     summary = c.getString(iSummary),
                     updatedAt = c.getLong(iUpdated),
+                    breakfastKcal = if (c.isNull(iBk)) null else c.getInt(iBk),
+                    lunchKcal = if (c.isNull(iLk)) null else c.getInt(iLk),
+                    dinnerKcal = if (c.isNull(iDk)) null else c.getInt(iDk),
+                    snackKcal = if (c.isNull(iSk)) null else c.getInt(iSk),
                 )
             }
         }
@@ -121,6 +151,10 @@ class DiaryDbHelper(context: Context) :
             put(COL_SNACK, day.snack)
             put(COL_SUMMARY, day.summary)
             put(COL_UPDATED_AT, day.updatedAt)
+            if (day.breakfastKcal == null) putNull(COL_BREAKFAST_KCAL) else put(COL_BREAKFAST_KCAL, day.breakfastKcal)
+            if (day.lunchKcal == null) putNull(COL_LUNCH_KCAL) else put(COL_LUNCH_KCAL, day.lunchKcal)
+            if (day.dinnerKcal == null) putNull(COL_DINNER_KCAL) else put(COL_DINNER_KCAL, day.dinnerKcal)
+            if (day.snackKcal == null) putNull(COL_SNACK_KCAL) else put(COL_SNACK_KCAL, day.snackKcal)
         }
         writableDatabase.insertWithOnConflict(TABLE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -166,6 +200,9 @@ class DiaryDbHelper(context: Context) :
                 reminderEnabled = c.getInt(c.getColumnIndexOrThrow(COL_REMINDER_ON)) != 0,
                 reminderHour = c.getInt(c.getColumnIndexOrThrow(COL_REMINDER_HOUR)),
                 reminderMinute = c.getInt(c.getColumnIndexOrThrow(COL_REMINDER_MINUTE)),
+                sex = c.getString(c.getColumnIndexOrThrow(COL_SEX))
+                    ?.let { name -> Sex.entries.firstOrNull { it.name == name } },
+                age = c.getInt(c.getColumnIndexOrThrow(COL_AGE)).takeIf { it > 0 },
             )
         }
     }
@@ -178,13 +215,15 @@ class DiaryDbHelper(context: Context) :
             put(COL_REMINDER_ON, if (profile.reminderEnabled) 1 else 0)
             put(COL_REMINDER_HOUR, profile.reminderHour)
             put(COL_REMINDER_MINUTE, profile.reminderMinute)
+            if (profile.sex == null) putNull(COL_SEX) else put(COL_SEX, profile.sex.name)
+            if (profile.age == null) putNull(COL_AGE) else put(COL_AGE, profile.age)
         }
         writableDatabase.insertWithOnConflict(TABLE_PROFILE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     private companion object {
         const val DB_NAME = "fatloss.db"
-        const val DB_VERSION = 4
+        const val DB_VERSION = 5
         const val TABLE = "daily_log"
         const val COL_DATE = "date"
         const val COL_WEIGHT = "weight_kg"
@@ -202,6 +241,12 @@ class DiaryDbHelper(context: Context) :
         const val COL_REMINDER_ON = "reminder_enabled"
         const val COL_REMINDER_HOUR = "reminder_hour"
         const val COL_REMINDER_MINUTE = "reminder_minute"
+        const val COL_SEX = "sex"
+        const val COL_AGE = "age"
+        const val COL_BREAKFAST_KCAL = "breakfast_kcal"
+        const val COL_LUNCH_KCAL = "lunch_kcal"
+        const val COL_DINNER_KCAL = "dinner_kcal"
+        const val COL_SNACK_KCAL = "snack_kcal"
 
         const val TABLE_GOAL = "goal"
         const val COL_GOAL_ID = "id"
