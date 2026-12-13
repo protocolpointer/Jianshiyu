@@ -23,8 +23,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fatloss.diary.R
 import com.fatloss.diary.di.AppContainer
 import com.fatloss.diary.ui.goal.GoalViewModel
 import com.fatloss.diary.ui.history.HistoryScreen
@@ -59,7 +61,7 @@ fun FatLossApp(container: AppContainer) {
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("脱肥鱼") },
+                title = { Text(stringResource(R.string.app_name)) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,

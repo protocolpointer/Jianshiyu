@@ -32,7 +32,7 @@ class DataTransferViewModel(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
-    fun suggestedFileName(): String = "脱肥鱼-${LocalDate.now()}.csv"
+    fun suggestedFileName(): String = "简食鱼-${LocalDate.now()}.csv"
 
     fun dismissMessage() {
         _message.value = null
