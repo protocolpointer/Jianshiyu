@@ -46,6 +46,21 @@ class WeightUnitTest {
     }
 
     @Test
+    fun `jin keeps the exact tenth of a jin through storage`() {
+        // 158.7 斤 -> 79.35 kg。按 0.1 kg 取整会变 79.4，显示回去就成了 158.8。
+        val kg = WeightUnit.JIN.toKg(158.7)
+        assertEquals(79.35, kg, 0.0001)
+        val stored = WeightUnit.JIN.roundForStorage(kg)
+        assertEquals(158.7, WeightUnit.JIN.fromKg(stored), 0.0001)
+    }
+
+    @Test
+    fun `kg still rounds to one decimal`() {
+        assertEquals(78.6, WeightUnit.KG.roundForStorage(78.62), 0.0001)
+        assertEquals(78.3, WeightUnit.KG.roundForStorage(78.3), 0.0001)
+    }
+
+    @Test
     fun `unknown or null names fall back to kg`() {
         assertEquals(WeightUnit.KG, WeightUnit.fromName(null))
         assertEquals(WeightUnit.KG, WeightUnit.fromName("POUND"))

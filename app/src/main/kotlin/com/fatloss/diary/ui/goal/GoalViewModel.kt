@@ -140,8 +140,8 @@ class GoalViewModel(
         viewModelScope.launch {
             goals.save(
                 Goal(
-                    startWeightKg = roundToTenth(start!!),
-                    goalWeightKg = roundToTenth(goalWeight!!),
+                    startWeightKg = unit.roundForStorage(start!!),
+                    goalWeightKg = unit.roundForStorage(goalWeight!!),
                     startDate = LocalDate.now(),
                     targetDate = targetDate!!,
                 )
@@ -149,8 +149,6 @@ class GoalViewModel(
             _draft.value = _draft.value.copy(error = null)
         }
     }
-
-    private fun roundToTenth(value: Double): Double = Math.round(value * 10.0) / 10.0
 
     private fun display(unit: WeightUnit, kg: Double): String = "%.1f".format(unit.fromKg(kg))
 

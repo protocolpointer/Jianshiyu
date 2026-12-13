@@ -144,7 +144,7 @@ class TodayViewModel(
     private suspend fun persist(state: TodayUiState) {
         val day = DiaryDay(
             date = state.date,
-            weightKg = state.weightKg?.let { roundToTenth(it) },
+            weightKg = state.weightKg?.let { state.unit.roundForStorage(it) },
             breakfast = state.breakfast,
             lunch = state.lunch,
             dinner = state.dinner,
@@ -182,8 +182,7 @@ class TodayViewModel(
         )
     }
 
-    /** 体重只保留一位小数，防止误输入 78.62 这种值污染进度计算。 */
-    private fun roundToTenth(value: Double): Double = Math.round(value * 10.0) / 10.0
+
 
     private fun formatInUnit(unit: WeightUnit, kg: Double): String = "%.1f".format(unit.fromKg(kg))
 }

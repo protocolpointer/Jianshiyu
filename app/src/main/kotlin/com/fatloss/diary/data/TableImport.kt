@@ -253,6 +253,8 @@ object TableImport {
             unit == WeightUnit.JIN -> number / 2.0
             else -> number
         }
-        return if (kg in 20.0..300.0) Math.round(kg * 10.0) / 10.0 else null
+        // 按单位精度取整：斤用户 0.1 斤 = 0.05 kg，不能按 0.1 kg 取整
+        val effectiveUnit = if (declaredJin) WeightUnit.JIN else if (declaredKg) WeightUnit.KG else unit
+        return if (kg in 20.0..300.0) effectiveUnit.roundForStorage(kg) else null
     }
 }

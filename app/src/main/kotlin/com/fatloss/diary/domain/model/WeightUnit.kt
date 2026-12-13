@@ -30,6 +30,17 @@ enum class WeightUnit(val label: String) {
     /** 换算差值（如「已减 kg」）用，避免经过格式化。 */
     fun diffFromKg(deltaKg: Double): Double = fromKg(deltaKg)
 
+    /**
+     * 按当前单位的显示精度规整 kg 值。
+     *
+     * kg 用户的最小刻度是 0.1 kg；斤用户是 0.1 斤 = 0.05 kg。
+     * 如果统一按 0.1 kg 取整，158.7 斤会在 斤->kg->斤 往返后变成 158.8。
+     */
+    fun roundForStorage(kg: Double): Double = when (this) {
+        KG -> Math.round(kg * 10.0) / 10.0
+        JIN -> Math.round(kg * 20.0) / 20.0
+    }
+
     companion object {
         fun fromName(name: String?): WeightUnit =
             entries.firstOrNull { it.name == name } ?: KG
