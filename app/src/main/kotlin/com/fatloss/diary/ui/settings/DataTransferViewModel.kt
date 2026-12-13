@@ -64,7 +64,7 @@ class DataTransferViewModel(
             val isXlsx = name?.endsWith(".xlsx", ignoreCase = true) == true ||
                 name?.endsWith(".xlsm", ignoreCase = true) == true
 
-            val parsed = withContext(Dispatchers.IO) { runCatching { readAndMap(uri, isXlsx) } }
+            val parsed = withContext(Dispatchers.IO) { runCatching { readAndMap(uri, name, isXlsx) } }
             val outcome = parsed.getOrNull()
             if (outcome == null || outcome.days.isEmpty()) {
                 _message.value = parsed.exceptionOrNull()?.let { "导入失败：${it.message}" }
@@ -80,12 +80,12 @@ class DataTransferViewModel(
 
     private class Outcome(val days: List<DiaryDay>, val skipped: Int)
 
-    private fun readAndMap(uri: Uri, isXlsx: Boolean): Outcome {
+    private fun readAndMap(uri: Uri, name: String?, isXlsx: Boolean): Outcome {
         if (isXlsx) {
             val rows = appContext.contentResolver.openInputStream(uri)?.use {
                 XlsxReader.readFirstSheet(it)
             } ?: error("读不到文件")
-            val result = TableImport.fromRows(rows, profiles.profile.value.unit)
+            val result = TableImport.fromRows(rows, profiles.profile.value.unit, yearHint(name))
             return Outcome(result.days, result.skippedRows)
         }
         val text = appContext.contentResolver.openInputStream(uri)
@@ -93,6 +93,14 @@ class DataTransferViewModel(
             ?.use { it.readText() }
             ?: error("读不到文件")
         return Outcome(DiaryCsv.import(text), 0)
+    }
+
+    /** 「26年5月体重记录.xlsx」「2026-05」这类文件名里抠年份，用来补「5月10号」缺失的年。 */
+    private fun yearHint(name: String?): Int? {
+        if (name.isNullOrBlank()) return null
+        Regex("(20\\d{2})").find(name)?.let { return it.groupValues[1].toIntOrNull() }
+        Regex("(\\d{2})年").find(name)?.let { return 2000 + (it.groupValues[1].toIntOrNull() ?: 0) }
+        return null
     }
 
     private fun displayName(uri: Uri): String? = runCatching {

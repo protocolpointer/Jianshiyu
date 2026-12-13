@@ -21,7 +21,8 @@ data class TableImportResult(
  */
 object TableImport {
 
-    private val DATE_KEYS = listOf("日期", "date", "时间", "日")
+    private val DATE_KEYS_STRONG = listOf("日期", "date")
+    private val DATE_KEYS_WEAK = listOf("时间", "日")
     private val WEIGHT_KEYS = listOf("体重", "weight", "重量", "净重")
     private val BREAKFAST_KEYS = listOf("早餐", "早饭", "breakfast")
     private val LUNCH_KEYS = listOf("午餐", "午饭", "lunch")
@@ -38,7 +39,11 @@ object TableImport {
         DateTimeFormatter.ofPattern("d/M/yyyy"),
     )
 
-    fun fromRows(rows: List<List<String>>, fallbackUnit: WeightUnit): TableImportResult {
+    fun fromRows(
+        rows: List<List<String>>,
+        fallbackUnit: WeightUnit,
+        yearHint: Int? = null,
+    ): TableImportResult {
         if (rows.isEmpty()) return TableImportResult(emptyList(), 0, "表格是空的")
 
         val headerIndex = findHeaderRow(rows)
@@ -54,7 +59,7 @@ object TableImport {
             val row = rows[i]
             if (row.all { it.isBlank() }) continue
 
-            val date = pick(row, columns?.date ?: 0)?.let { parseDate(it) }
+            val date = pick(row, columns?.date ?: 0)?.let { parseDate(it, yearHint) }
             if (date == null) {
                 skipped++
                 continue
@@ -63,7 +68,7 @@ object TableImport {
             val weightRaw = pick(row, columns?.weight ?: 1)
             val weight = weightRaw?.let { parseWeight(it, unit) }
 
-            days += DiaryDay(
+            val day = DiaryDay(
                 date = date,
                 weightKg = weight,
                 breakfast = pick(row, columns?.breakfast ?: 2).orEmpty(),
@@ -72,6 +77,8 @@ object TableImport {
                 snack = pick(row, columns?.snack ?: -1).orEmpty(),
                 summary = pick(row, columns?.summary ?: -1).orEmpty(),
             )
+            // 只填了日期、其余全空的行没有意义，不落库
+            if (day.hasContent) days += day else skipped++
         }
 
         val note = when {
@@ -86,7 +93,8 @@ object TableImport {
         val limit = minOf(rows.size, 5)
         for (i in 0 until limit) {
             val cells = rows[i].map { normalize(it) }
-            if (cells.any { cell -> DATE_KEYS.any { cell.contains(it) } }) return i
+            if (cells.any { cell -> DATE_KEYS_STRONG.any { cell.contains(it) } }) return i
+            if (cells.any { cell -> DATE_KEYS_WEAK.any { cell.contains(it) } }) return i
         }
         return null
     }
@@ -118,7 +126,10 @@ object TableImport {
             val cell = normalize(raw)
             if (cell.isBlank()) return@forEachIndexed
             when {
-                date < 0 && DATE_KEYS.any { cell.contains(it) } -> {
+                date < 0 && DATE_KEYS_STRONG.any { cell.contains(it) } -> {
+                    date = index; matched += "日期"
+                }
+                date < 0 && DATE_KEYS_WEAK.any { cell.contains(it) } -> {
                     date = index; matched += "日期"
                 }
                 weight < 0 && WEIGHT_KEYS.any { cell.contains(it) } -> {
@@ -164,8 +175,10 @@ object TableImport {
         return row[index].trim().ifBlank { null }
     }
 
-    /** 支持 2026-12-13 / 2026/12/13 / 2026年12月13日 / Excel 序列号。 */
-    internal fun parseDate(raw: String): LocalDate? {
+    /**
+     * 支持 2026-12-13 / 2026/12/13 / 2026年12月13日 / "5月10号"（无年份，用 yearHint 补）/ Excel 序列号。
+     */
+    internal fun parseDate(raw: String, yearHint: Int? = null): LocalDate? {
         val text = raw.trim()
         if (text.isEmpty()) return null
 
@@ -174,6 +187,17 @@ object TableImport {
                 return LocalDate.parse(text, format)
             } catch (_: DateTimeParseException) {
                 // 试下一个
+            }
+        }
+
+        // "5月10号" / "5月10日"：老表格常这么写，不带年份，用文件名里的年份补
+        val chinese = Regex("(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*[日号]").find(text)
+        if (chinese != null) {
+            val month = chinese.groupValues[1].toIntOrNull()
+            val day = chinese.groupValues[2].toIntOrNull()
+            if (month != null && day != null) {
+                val year = yearHint ?: LocalDate.now().year
+                return runCatching { LocalDate.of(year, month, day) }.getOrNull()
             }
         }
 

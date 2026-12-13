@@ -19,3 +19,5 @@ build.log
 
 docs/screens/latest.png
 docs/design/*.db
+app/src/test/resources/real/
+build-androidtest.log
