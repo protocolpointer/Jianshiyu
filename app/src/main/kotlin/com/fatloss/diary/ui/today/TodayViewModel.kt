@@ -36,12 +36,15 @@ data class TodayUiState(
     private fun kcalOf(text: String): Int? =
         text.toIntOrNull()?.takeIf { it in 0..20000 }
 
+    val breakfastKcal: Int? get() = kcalOf(breakfastKcalText)
+    val lunchKcal: Int? get() = kcalOf(lunchKcalText)
+    val dinnerKcal: Int? get() = kcalOf(dinnerKcalText)
+    val snackKcal: Int? get() = kcalOf(snackKcalText)
+
     /** 当天总摄入（含加餐）。一个都没填时是 0。 */
     val totalKcal: Int
-        get() = (kcalOf(breakfastKcalText) ?: 0) +
-            (kcalOf(lunchKcalText) ?: 0) +
-            (kcalOf(dinnerKcalText) ?: 0) +
-            (kcalOf(snackKcalText) ?: 0)
+        get() = (breakfastKcal ?: 0) + (lunchKcal ?: 0) +
+            (dinnerKcal ?: 0) + (snackKcal ?: 0)
     /** 这一天是否写过任何内容，决定「删除」按钮是否可用。 */
     val hasContent: Boolean
         get() = weightKg != null ||
@@ -209,7 +212,8 @@ class TodayViewModel(
             summary = day.summary,
             canGoNext = date.isBefore(LocalDate.now()),
             lastSavedAt = null,
-            snackVisible = day.snack.isNotBlank(),
+            // 加餐只要有热量也要展开，否则那笔热量会「隐身」却仍计入总计
+            snackVisible = day.snack.isNotBlank() || day.snackKcal != null,
             unit = unit,
             dirty = false,
             pendingDate = null,

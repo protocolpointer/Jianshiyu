@@ -110,6 +110,7 @@ fun SettingsScreen(
             onHeightChange = profileViewModel::setHeightText,
             onAgeChange = profileViewModel::setAgeText,
             onSexChange = profileViewModel::setSex,
+            onActivityChange = profileViewModel::setActivityLevel,
             onUnitChange = profileViewModel::setUnit,
         )
 

@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.fatloss.diary.domain.model.DiaryDay
 import com.fatloss.diary.domain.model.Goal
+import com.fatloss.diary.domain.model.ActivityLevel
 import com.fatloss.diary.domain.model.Profile
 import com.fatloss.diary.domain.model.Sex
 import com.fatloss.diary.domain.model.WeightUnit
@@ -33,6 +34,8 @@ class DiaryDbHelper(context: Context) :
         if (oldVersion >= 3 && oldVersion < 4) addReminderColumns(db)
         // v5 增加性别年龄与每餐热量
         if (oldVersion < 5) addKcalAndBodyColumns(db, oldVersion)
+        // v6 增加活动水平
+        if (oldVersion < 6) addActivityColumn(db, oldVersion)
     }
 
     private fun createDailyLog(db: SQLiteDatabase) {
@@ -81,7 +84,8 @@ class DiaryDbHelper(context: Context) :
                 $COL_REMINDER_HOUR    INTEGER NOT NULL DEFAULT 20,
                 $COL_REMINDER_MINUTE  INTEGER NOT NULL DEFAULT 30,
                 $COL_SEX              TEXT,
-                $COL_AGE              INTEGER
+                $COL_AGE              INTEGER,
+                $COL_ACTIVITY         TEXT
             )
             """.trimIndent()
         )
@@ -103,6 +107,13 @@ class DiaryDbHelper(context: Context) :
         if (oldVersion >= 3) {
             db.execSQL("ALTER TABLE $TABLE_PROFILE ADD COLUMN $COL_SEX TEXT")
             db.execSQL("ALTER TABLE $TABLE_PROFILE ADD COLUMN $COL_AGE INTEGER")
+        }
+    }
+
+    private fun addActivityColumn(db: SQLiteDatabase, oldVersion: Int) {
+        // v3 之前 profile 表是本次新建的（已含新列），无需再加
+        if (oldVersion >= 3) {
+            db.execSQL("ALTER TABLE $TABLE_PROFILE ADD COLUMN $COL_ACTIVITY TEXT")
         }
     }
 
@@ -203,6 +214,9 @@ class DiaryDbHelper(context: Context) :
                 sex = c.getString(c.getColumnIndexOrThrow(COL_SEX))
                     ?.let { name -> Sex.entries.firstOrNull { it.name == name } },
                 age = c.getInt(c.getColumnIndexOrThrow(COL_AGE)).takeIf { it > 0 },
+                activityLevel = ActivityLevel.fromName(
+                    c.getString(c.getColumnIndexOrThrow(COL_ACTIVITY)),
+                ),
             )
         }
     }
@@ -217,13 +231,15 @@ class DiaryDbHelper(context: Context) :
             put(COL_REMINDER_MINUTE, profile.reminderMinute)
             if (profile.sex == null) putNull(COL_SEX) else put(COL_SEX, profile.sex.name)
             if (profile.age == null) putNull(COL_AGE) else put(COL_AGE, profile.age)
+            if (profile.activityLevel == null) putNull(COL_ACTIVITY)
+            else put(COL_ACTIVITY, profile.activityLevel.name)
         }
         writableDatabase.insertWithOnConflict(TABLE_PROFILE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     private companion object {
         const val DB_NAME = "fatloss.db"
-        const val DB_VERSION = 5
+        const val DB_VERSION = 6
         const val TABLE = "daily_log"
         const val COL_DATE = "date"
         const val COL_WEIGHT = "weight_kg"
@@ -243,6 +259,7 @@ class DiaryDbHelper(context: Context) :
         const val COL_REMINDER_MINUTE = "reminder_minute"
         const val COL_SEX = "sex"
         const val COL_AGE = "age"
+        const val COL_ACTIVITY = "activity_level"
         const val COL_BREAKFAST_KCAL = "breakfast_kcal"
         const val COL_LUNCH_KCAL = "lunch_kcal"
         const val COL_DINNER_KCAL = "dinner_kcal"

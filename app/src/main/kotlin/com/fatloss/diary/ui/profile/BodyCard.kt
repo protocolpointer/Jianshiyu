@@ -1,6 +1,11 @@
 package com.fatloss.diary.ui.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.HorizontalDivider
+import com.fatloss.diary.domain.model.ActivityLevel
+import com.fatloss.diary.domain.model.Energy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,12 +45,14 @@ private fun BmiCategory.color(): Color = when (this) {
     BmiCategory.OBESE -> obeseColor
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BodyCard(
     state: ProfileUiState,
     onHeightChange: (String) -> Unit,
     onAgeChange: (String) -> Unit,
     onSexChange: (Sex) -> Unit,
+    onActivityChange: (ActivityLevel) -> Unit,
     onUnitChange: (WeightUnit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -157,6 +164,45 @@ fun BodyCard(
                 )
             } ?: Text(
                 text = "填好身高、性别、年龄后显示基础代谢参考值",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Text("活动水平", style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActivityLevel.entries.forEach { level ->
+                    FilterChip(
+                        selected = state.activityLevel == level,
+                        onClick = { onActivityChange(level) },
+                        label = { Text("${level.label} ${level.factor}") },
+                    )
+                }
+            }
+            state.activityLevel?.let { level ->
+                Text(
+                    text = level.description,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            state.tdeeKcal?.let { tdee ->
+                Text(
+                    text = "每日总消耗参考 ≈ $tdee 大卡/天",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                state.cutTargetKcal?.let { target ->
+                    Text(
+                        text = "减脂建议摄入 ≈ $target 大卡/天（每天留 ${Energy.DEFAULT_DEFICIT} 大卡缺口）",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } ?: Text(
+                text = "选一个活动水平，就能算出每天大概消耗多少",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

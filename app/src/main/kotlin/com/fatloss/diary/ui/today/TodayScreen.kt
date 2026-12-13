@@ -171,20 +171,35 @@ fun TodayScreen(
         )
 
         if (state.totalKcal > 0) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "今日总摄入",
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.weight(1f),
+            Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "今日总摄入",
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "${state.totalKcal} 大卡",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                // 列出分项，避免某个折叠餐次的热量看不见却算在总数里
+                val parts = listOfNotNull(
+                    state.breakfastKcal?.let { "早 $it" },
+                    state.lunchKcal?.let { "午 $it" },
+                    state.dinnerKcal?.let { "晚 $it" },
+                    state.snackKcal?.let { "加餐 $it" },
                 )
-                Text(
-                    text = "${state.totalKcal} 大卡",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                if (parts.size > 1) {
+                    Text(
+                        text = parts.joinToString(" · "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.End,
+                    )
+                }
             }
         }
         Text(

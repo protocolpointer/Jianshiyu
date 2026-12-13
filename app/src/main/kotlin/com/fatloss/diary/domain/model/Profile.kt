@@ -8,6 +8,7 @@ data class Profile(
     val reminderHour: Int = 20,
     val reminderMinute: Int = 30,
     val sex: Sex? = null,
+    val activityLevel: ActivityLevel? = null,
     val age: Int? = null,
 ) {
     val reminderText: String

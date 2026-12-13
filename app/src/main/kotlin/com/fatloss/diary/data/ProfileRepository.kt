@@ -1,6 +1,7 @@
 package com.fatloss.diary.data
 
 import com.fatloss.diary.data.db.DiaryDbHelper
+import com.fatloss.diary.domain.model.ActivityLevel
 import com.fatloss.diary.domain.model.Profile
 import com.fatloss.diary.domain.model.Sex
 import com.fatloss.diary.domain.model.WeightUnit
@@ -30,6 +31,8 @@ class ProfileRepository(private val helper: DiaryDbHelper) {
     suspend fun setSex(sex: Sex?) = update { it.copy(sex = sex) }
 
     suspend fun setAge(age: Int?) = update { it.copy(age = age) }
+
+    suspend fun setActivityLevel(level: ActivityLevel?) = update { it.copy(activityLevel = level) }
 
     suspend fun setReminder(enabled: Boolean, hour: Int, minute: Int) = update {
         it.copy(reminderEnabled = enabled, reminderHour = hour, reminderMinute = minute)
