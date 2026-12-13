@@ -4,7 +4,8 @@
 
 一个极简的减脂日记 Android 应用。数据只存在手机本地，没有账号，不上传服务器。
 
-<img src="docs/screens/test-u1-renamed.png" width="260"> <img src="docs/screens/test-t1-history-notes.png" width="260"> <img src="docs/screens/test-h1-profile.png" width="260">
+<!-- 截图使用演示数据，不含任何真实用户信息 -->
+<img src="docs/screens/readme-today.png" width="260"> <img src="docs/screens/readme-history.png" width="260"> <img src="docs/screens/readme-profile.png" width="260">
 
 ## 它是什么
 
@@ -32,7 +33,7 @@
 - 基础代谢（Mifflin-St Jeor）与每日总消耗（五档活动系数）按**当天体重**算
 - 活动水平按天保存：改今天的不影响以前的日子
 
-<img src="docs/screens/test-a2-mid.png" width="260">
+<img src="docs/screens/readme-today-mid.png" width="260">
 
 ### 记录页
 
