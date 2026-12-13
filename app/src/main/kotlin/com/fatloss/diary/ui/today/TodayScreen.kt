@@ -155,9 +155,17 @@ fun TodayScreen(
         )
 
         Text(
-            text = state.lastSavedAt?.let { "已保存 " + timeFormatter.format(java.time.LocalTime.now()) } ?: " ",
+            text = when {
+                state.dirty -> "有未保存的修改，点「保存」才会写进记录"
+                state.lastSavedAt != null -> "已保存 " + timeFormatter.format(
+                    java.time.Instant.ofEpochMilli(state.lastSavedAt!!)
+                        .atZone(java.time.ZoneId.systemDefault())
+                )
+                else -> " "
+            },
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (state.dirty) MaterialTheme.colorScheme.error
+            else MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -194,6 +202,20 @@ fun TodayScreen(
                 )
             }
         }
+    }
+
+    state.pendingDate?.let { target ->
+        AlertDialog(
+            onDismissRequest = viewModel::cancelPending,
+            title = { Text("有未保存的修改") },
+            text = { Text("${dateFormatter.format(target)} 还没切换过去。这一天改过的内容要保存吗？") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.resolvePending(true) }) { Text("保存并切换") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.resolvePending(false) }) { Text("放弃修改") }
+            },
+        )
     }
 
     if (showSavedDialog) {

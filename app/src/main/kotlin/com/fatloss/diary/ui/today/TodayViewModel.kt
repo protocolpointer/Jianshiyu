@@ -6,8 +6,6 @@ import com.fatloss.diary.data.DiaryRepository
 import com.fatloss.diary.data.ProfileRepository
 import com.fatloss.diary.domain.model.DiaryDay
 import com.fatloss.diary.domain.model.WeightUnit
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +24,10 @@ data class TodayUiState(
     val lastSavedAt: Long? = null,
     val snackVisible: Boolean = false,
     val unit: WeightUnit = WeightUnit.KG,
+    /** 有改动但还没保存。 */
+    val dirty: Boolean = false,
+    /** 想切到这一天，但因为没保存而先问一下。 */
+    val pendingDate: LocalDate? = null,
 ) {
     /** 这一天是否写过任何内容，决定「删除」按钮是否可用。 */
     val hasContent: Boolean
@@ -43,6 +45,10 @@ data class TodayUiState(
             ?.takeIf { it in 20.0..300.0 }
 }
 
+/**
+ * 今日页。写入只发生在两个时刻：点「保存」，或在「未保存就切日期」时选择保存。
+ * 打字过程不会碰数据库——之前那套 600ms 防抖自动保存会和「保存」按钮的语义打架。
+ */
 class TodayViewModel(
     private val repo: DiaryRepository,
     private val profiles: ProfileRepository,
@@ -51,7 +57,6 @@ class TodayViewModel(
     private val _state = MutableStateFlow(TodayUiState(date = LocalDate.now()))
     val state: StateFlow<TodayUiState> = _state.asStateFlow()
 
-    private var saveJob: Job? = null
     private var loaded = false
 
     init {
@@ -72,18 +77,44 @@ class TodayViewModel(
     }
 
     /** 外部（历史列表）请求打开某一天。 */
-    fun openDate(date: LocalDate) {
+    fun openDate(date: LocalDate) = requestDate(date)
+
+    fun previousDay() = requestDate(_state.value.date.minusDays(1))
+
+    fun nextDay() = requestDate(_state.value.date.plusDays(1))
+
+    /** 有未保存修改时先挂起，等用户决定；否则直接切换。 */
+    private fun requestDate(date: LocalDate) {
         if (!loaded) return
         if (date == _state.value.date) return
-        flushAndLoad(date)
+        if (date.isAfter(LocalDate.now())) return
+        if (_state.value.dirty) {
+            _state.value = _state.value.copy(pendingDate = date)
+        } else {
+            load(date)
+        }
     }
 
-    fun previousDay() = flushAndLoad(_state.value.date.minusDays(1))
+    /** 用户对「要不要保存」的选择。 */
+    fun resolvePending(saveChanges: Boolean) {
+        val target = _state.value.pendingDate ?: return
+        viewModelScope.launch {
+            if (saveChanges) persist(_state.value)
+            _state.value = _state.value.copy(pendingDate = null)
+            load(target)
+        }
+    }
 
-    fun nextDay() {
-        val next = _state.value.date.plusDays(1)
-        if (next.isAfter(LocalDate.now())) return
-        flushAndLoad(next)
+    fun cancelPending() {
+        _state.value = _state.value.copy(pendingDate = null)
+    }
+
+    /** 手动保存；写完之后回调，界面据此弹提示。 */
+    fun saveNow(onSaved: () -> Unit = {}) {
+        viewModelScope.launch {
+            persist(_state.value)
+            onSaved()
+        }
     }
 
     fun setWeightText(text: String) {
@@ -107,21 +138,11 @@ class TodayViewModel(
 
     fun toggleSnack() = update { it.copy(snackVisible = !it.snackVisible) }
 
-    /** 手动保存：取消防抖，立刻落库；写完之后回调，界面据此弹提示。 */
-    fun saveNow(onSaved: () -> Unit = {}) {
-        saveJob?.cancel()
-        viewModelScope.launch {
-            persist(_state.value)
-            onSaved()
-        }
-    }
-
     /** 清空并收起加餐栏。 */
     fun clearSnack() = update { it.copy(snack = "", snackVisible = false) }
 
-    /** 删除这一天的记录，清空后重新载入。 */
+    /** 删除这一天的记录（直接落库，不需要再保存）。 */
     fun deleteDay() {
-        saveJob?.cancel()
         val date = _state.value.date
         viewModelScope.launch {
             repo.delete(date)
@@ -131,20 +152,11 @@ class TodayViewModel(
     }
 
     private fun update(transform: (TodayUiState) -> TodayUiState) {
-        _state.value = transform(_state.value)
-        scheduleSave()
-    }
-
-    /** 停止输入 600ms 后落库，避免每敲一个字符写一次。 */
-    private fun scheduleSave() {
-        saveJob?.cancel()
-        saveJob = viewModelScope.launch {
-            delay(600)
-            persist(_state.value)
-        }
+        _state.value = transform(_state.value).copy(dirty = true)
     }
 
     private suspend fun persist(state: TodayUiState) {
+        // 统一在这里截断：粘贴、恢复历史数据都走这一条路
         val day = DiaryDay(
             date = state.date,
             weightKg = state.weightKg?.let { state.unit.roundForStorage(it) },
@@ -156,15 +168,10 @@ class TodayViewModel(
         )
         // 全空的日期不落库；原本有内容被清空的则删掉，避免留下幽灵空行
         if (day.hasContent) repo.save(day) else repo.delete(state.date)
-        _state.value = _state.value.copy(lastSavedAt = System.currentTimeMillis())
-    }
-
-    private fun flushAndLoad(date: LocalDate) {
-        saveJob?.cancel()
-        viewModelScope.launch {
-            persist(_state.value)
-            load(date)
-        }
+        _state.value = _state.value.copy(
+            lastSavedAt = System.currentTimeMillis(),
+            dirty = false,
+        )
     }
 
     private fun load(date: LocalDate) {
@@ -182,10 +189,10 @@ class TodayViewModel(
             lastSavedAt = null,
             snackVisible = day.snack.isNotBlank(),
             unit = unit,
+            dirty = false,
+            pendingDate = null,
         )
     }
-
-
 
     private fun formatInUnit(unit: WeightUnit, kg: Double): String = "%.1f".format(unit.fromKg(kg))
 
