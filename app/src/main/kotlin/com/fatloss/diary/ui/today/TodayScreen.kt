@@ -14,6 +14,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,6 +74,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalDensity
+import android.content.Context
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import com.fatloss.diary.domain.model.MealSlot
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fatloss.diary.domain.model.GoalProgress
@@ -94,6 +108,51 @@ fun TodayScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var showSavedDialog by remember { mutableStateOf(false) }
     var showWeightTimePicker by remember { mutableStateOf(false) }
+    var photoSlot by remember { mutableStateOf<MealSlot?>(null) }
+    var cameraTemp by remember { mutableStateOf<java.io.File?>(null) }
+    var previewPhoto by remember { mutableStateOf<String?>(null) }
+    var previewSlot by remember { mutableStateOf<MealSlot?>(null) }
+
+    val context = LocalContext.current
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { ok ->
+        val slot = photoSlot
+        val file = cameraTemp
+        photoSlot = null
+        cameraTemp = null
+        if (ok && slot != null && file != null) viewModel.attachCameraPhoto(slot, file)
+    }
+    val galleryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        val slot = photoSlot
+        photoSlot = null
+        if (uri != null && slot != null) viewModel.attachPhoto(slot, uri)
+    }
+
+    fun shootPhoto(slot: MealSlot) {
+        val file = viewModel.newCameraTempFile()
+        cameraTemp = file
+        photoSlot = slot
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file,
+        )
+        cameraLauncher.launch(uri)
+    }
+
+    fun pickPhoto(slot: MealSlot) {
+        photoSlot = slot
+        galleryLauncher.launch("image/*")
+    }
+
+    fun openPhoto(slot: MealSlot, name: String?) {
+        if (name == null) return
+        previewSlot = slot
+        previewPhoto = name
+    }
 
     LaunchedEffect(requestDate) {
         if (requestDate != null) {
@@ -151,6 +210,12 @@ fun TodayScreen(
             kcalValue = state.breakfastKcalText,
             onKcalChange = viewModel::setBreakfastKcal,
             onChange = viewModel::setBreakfast,
+            photoName = state.breakfastPhoto,
+            onShoot = { shootPhoto(MealSlot.BREAKFAST) },
+            onPick = { pickPhoto(MealSlot.BREAKFAST) },
+            onOpenPhoto = { openPhoto(MealSlot.BREAKFAST, state.breakfastPhoto) },
+            photoFileOf = viewModel::photoFile,
+            onSharePhoto = { sharePhotoToDoubao(context, viewModel.photoFile(state.breakfastPhoto), "早餐") },
         )
         MealField(
             label = "午餐",
@@ -159,6 +224,12 @@ fun TodayScreen(
             kcalValue = state.lunchKcalText,
             onKcalChange = viewModel::setLunchKcal,
             onChange = viewModel::setLunch,
+            photoName = state.lunchPhoto,
+            onShoot = { shootPhoto(MealSlot.LUNCH) },
+            onPick = { pickPhoto(MealSlot.LUNCH) },
+            onOpenPhoto = { openPhoto(MealSlot.LUNCH, state.lunchPhoto) },
+            photoFileOf = viewModel::photoFile,
+            onSharePhoto = { sharePhotoToDoubao(context, viewModel.photoFile(state.lunchPhoto), "午餐") },
         )
         MealField(
             label = "晚餐",
@@ -167,6 +238,12 @@ fun TodayScreen(
             kcalValue = state.dinnerKcalText,
             onKcalChange = viewModel::setDinnerKcal,
             onChange = viewModel::setDinner,
+            photoName = state.dinnerPhoto,
+            onShoot = { shootPhoto(MealSlot.DINNER) },
+            onPick = { pickPhoto(MealSlot.DINNER) },
+            onOpenPhoto = { openPhoto(MealSlot.DINNER, state.dinnerPhoto) },
+            photoFileOf = viewModel::photoFile,
+            onSharePhoto = { sharePhotoToDoubao(context, viewModel.photoFile(state.dinnerPhoto), "晚餐") },
         )
 
         if (state.snackVisible) {
@@ -177,6 +254,12 @@ fun TodayScreen(
                 kcalValue = state.snackKcalText,
                 onKcalChange = viewModel::setSnackKcal,
                 onChange = viewModel::setSnack,
+                photoName = state.snackPhoto,
+                onShoot = { shootPhoto(MealSlot.SNACK) },
+                onPick = { pickPhoto(MealSlot.SNACK) },
+                onOpenPhoto = { openPhoto(MealSlot.SNACK, state.snackPhoto) },
+                photoFileOf = viewModel::photoFile,
+                onSharePhoto = { sharePhotoToDoubao(context, viewModel.photoFile(state.snackPhoto), "加餐") },
                 trailing = {
                     TextButton(onClick = viewModel::clearSnack) {
                         Text("删除", color = MaterialTheme.colorScheme.error)
@@ -360,6 +443,71 @@ fun TodayScreen(
             },
         ) {
             DatePicker(state = pickerState)
+        }
+    }
+
+    previewSlot?.let { slot ->
+        val name = previewPhoto
+        if (name != null) {
+            Dialog(onDismissRequest = { previewSlot = null; previewPhoto = null }) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = "「${slot.label}」的照片",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+                            null, name,
+                        ) {
+                            value = withContext(Dispatchers.IO) {
+                                viewModel.photoFile(name)
+                                    ?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }
+                                    ?.let { it.asImageBitmap() }
+                            }
+                        }
+                        bitmap?.let { image ->
+                            Image(
+                                bitmap = image,
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 400.dp)
+                                    .clip(RoundedCornerShape(12.dp)),
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(
+                                onClick = {
+                                    sharePhotoToDoubao(
+                                        context,
+                                        viewModel.photoFile(name),
+                                        slot.label,
+                                    )
+                                },
+                            ) { Text("分享给豆包") }
+                            TextButton(
+                                onClick = {
+                                    viewModel.removePhoto(slot)
+                                    previewSlot = null
+                                    previewPhoto = null
+                                },
+                            ) {
+                                Text("删除", color = MaterialTheme.colorScheme.error)
+                            }
+                            TextButton(onClick = { previewSlot = null; previewPhoto = null }) {
+                                Text("关闭")
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -556,6 +704,12 @@ private fun MealField(
     minLines: Int = 2,
     trailing: (@Composable () -> Unit)? = null,
     onChange: (String) -> Unit,
+    photoName: String? = null,
+    onShoot: () -> Unit = {},
+    onPick: () -> Unit = {},
+    onOpenPhoto: () -> Unit = {},
+    photoFileOf: (String) -> java.io.File? = { null },
+    onSharePhoto: () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -583,6 +737,77 @@ private fun MealField(
             maxLines = 8,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (!hiddenKcal) {
+            MealPhotoRow(
+                photoName = photoName,
+                fileOf = photoFileOf,
+                onShoot = onShoot,
+                onPick = onPick,
+                onOpenPhoto = onOpenPhoto,
+                onSharePhoto = onSharePhoto,
+            )
+        }
+    }
+}
+
+/**
+ * 餐次照片：没拍时给「拍照 / 相册」，拍过就显示缩略图 + 分享给豆包。
+ *
+ * 拍照走系统相机（不会申请相机权限），分享用 ACTION_SEND，
+ * 装了豆包就直接发给豆包，没装就弹系统选择器。
+ */
+@Composable
+private fun MealPhotoRow(
+    photoName: String?,
+    fileOf: (String) -> java.io.File?,
+    onShoot: () -> Unit,
+    onPick: () -> Unit,
+    onOpenPhoto: () -> Unit,
+    onSharePhoto: () -> Unit,
+) {
+    val thumbnail by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, photoName) {
+        value = withContext(kotlinx.coroutines.Dispatchers.IO) {
+            photoName?.let { fileOf(it) }
+                ?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }
+                ?.let { it.asImageBitmap() }
+        }
+    }
+
+    if (photoName == null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onShoot, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text("拍照", style = MaterialTheme.typography.labelLarge)
+            }
+            TextButton(onClick = onPick, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text("相册", style = MaterialTheme.typography.labelLarge)
+            }
+            Text(
+                text = "拍下来，回头能对照着看",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            thumbnail?.let { image ->
+                Image(
+                    bitmap = image,
+                    contentDescription = "餐次照片",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onOpenPhoto() },
+                )
+                Spacer(Modifier.width(10.dp))
+            }
+            TextButton(onClick = onSharePhoto, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text("分享给豆包", style = MaterialTheme.typography.labelLarge)
+            }
+            TextButton(onClick = onOpenPhoto, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text("查看", style = MaterialTheme.typography.labelLarge)
+            }
+        }
     }
 }
 
@@ -764,3 +989,26 @@ private fun ClockGlyph() {
         )
     }
 }
+/** 把照片发给豆包；没装豆包就退化成系统分享选择器。 */
+private fun sharePhotoToDoubao(context: Context, file: java.io.File?, mealLabel: String) {
+    if (file == null || !file.isFile) return
+    val uri = FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        file,
+    )
+    val text = "$mealLabel 大概有多少大卡？帮我估个数值，尽量具体一点。"
+    val base = Intent(Intent.ACTION_SEND).apply {
+        type = "image/jpeg"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_TEXT, text)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    val chooser = Intent.createChooser(base, "把照片发给 AI 估算热量")
+    val direct = Intent(base).setPackage(DOUBAO_PACKAGE)
+    val target = if (direct.resolveActivity(context.packageManager) != null) direct else chooser
+    runCatching { context.startActivity(target) }
+        .onFailure { runCatching { context.startActivity(chooser) } }
+}
+
+private const val DOUBAO_PACKAGE = "com.larus.nova"

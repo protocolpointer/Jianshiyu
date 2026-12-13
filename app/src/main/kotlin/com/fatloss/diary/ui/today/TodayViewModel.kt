@@ -7,6 +7,10 @@ import com.fatloss.diary.data.ProfileRepository
 import com.fatloss.diary.domain.model.ActivityLevel
 import com.fatloss.diary.domain.model.Bmr
 import com.fatloss.diary.domain.model.Energy
+import com.fatloss.diary.data.PhotoStore
+import com.fatloss.diary.domain.model.MealSlot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.fatloss.diary.domain.model.DiaryDay
 import com.fatloss.diary.domain.model.WeightUnit
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +42,10 @@ data class TodayUiState(
     val activityLevel: ActivityLevel? = null,
     /** 称重时间 HH:mm。 */
     val weightTime: String? = null,
+    val breakfastPhoto: String? = null,
+    val lunchPhoto: String? = null,
+    val dinnerPhoto: String? = null,
+    val snackPhoto: String? = null,
     /** 当天的基础代谢与总消耗，跟着体重和活动水平实时算。 */
     val bmrKcal: Int? = null,
     val tdeeKcal: Int? = null,
@@ -78,6 +86,7 @@ data class TodayUiState(
 class TodayViewModel(
     private val repo: DiaryRepository,
     private val profiles: ProfileRepository,
+    private val photos: PhotoStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TodayUiState(date = LocalDate.now()))
@@ -167,6 +176,54 @@ class TodayViewModel(
     fun setDinnerKcal(text: String) = update { it.copy(dinnerKcalText = sanitizeKcal(text)) }
     fun setSnackKcal(text: String) = update { it.copy(snackKcalText = sanitizeKcal(text)) }
 
+    /** 照片按「日期_餐次」命名，同一天同一餐重拍即覆盖。 */
+    private fun photoName(slot: MealSlot): String =
+        PhotoStore.nameFor(_state.value.date.toString(), slot.name.lowercase())
+
+    fun attachPhoto(slot: MealSlot, uri: android.net.Uri) {
+        viewModelScope.launch {
+            val name = photoName(slot)
+            val ok = withContext(Dispatchers.IO) { photos.save(uri, name) }
+            if (ok) applyPhoto(slot, name)
+        }
+    }
+
+    /** 相机先写到临时文件，再压缩进正式目录。 */
+    fun attachCameraPhoto(slot: MealSlot, tempFile: java.io.File) {
+        viewModelScope.launch {
+            val name = photoName(slot)
+            val ok = withContext(Dispatchers.IO) { photos.saveFromFile(tempFile, name) }
+            if (ok) applyPhoto(slot, name)
+        }
+    }
+
+    fun removePhoto(slot: MealSlot) {
+        val current = photoOf(_state.value, slot) ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { photos.delete(current) }
+            applyPhoto(slot, null)
+        }
+    }
+
+    private fun applyPhoto(slot: MealSlot, name: String?) = when (slot) {
+        MealSlot.BREAKFAST -> update { it.copy(breakfastPhoto = name) }
+        MealSlot.LUNCH -> update { it.copy(lunchPhoto = name) }
+        MealSlot.DINNER -> update { it.copy(dinnerPhoto = name) }
+        MealSlot.SNACK -> update { it.copy(snackPhoto = name) }
+    }
+
+    fun photoFile(name: String?): java.io.File? = photos.fileOf(name)
+
+    /** 相机要先有一个可写的目标文件。 */
+    fun newCameraTempFile(): java.io.File = photos.newCameraTempFile()
+
+    private fun photoOf(state: TodayUiState, slot: MealSlot): String? = when (slot) {
+        MealSlot.BREAKFAST -> state.breakfastPhoto
+        MealSlot.LUNCH -> state.lunchPhoto
+        MealSlot.DINNER -> state.dinnerPhoto
+        MealSlot.SNACK -> state.snackPhoto
+    }
+
     fun setWeightTime(hour: Int, minute: Int) = update {
         it.copy(weightTime = "%02d:%02d".format(hour, minute))
     }
@@ -222,6 +279,13 @@ class TodayViewModel(
     fun deleteDay() {
         val date = _state.value.date
         viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val day = repo.dayOrEmpty(date)
+                photos.delete(day.breakfastPhoto)
+                photos.delete(day.lunchPhoto)
+                photos.delete(day.dinnerPhoto)
+                photos.delete(day.snackPhoto)
+            }
             repo.delete(date)
             load(date)
             _state.value = _state.value.copy(lastSavedAt = null)
@@ -260,6 +324,10 @@ class TodayViewModel(
             snackKcal = kcalOf(state.snackKcalText),
             activityLevel = state.activityLevel,
             weightTime = normalizeTime(state.weightTime),
+            breakfastPhoto = state.breakfastPhoto,
+            lunchPhoto = state.lunchPhoto,
+            dinnerPhoto = state.dinnerPhoto,
+            snackPhoto = state.snackPhoto,
         )
         // 全空的日期不落库；原本有内容被清空的则删掉，避免留下幽灵空行
         if (day.hasContent) repo.save(day) else repo.delete(state.date)
@@ -296,6 +364,11 @@ class TodayViewModel(
             // 当天没设过就沿用之前最近一次的选择
             // 优先级：当天设过 > 之前最近一次 > 档案里的默认值
             weightTime = day.weightTime,
+            // 文件可能已被删（换机恢复、手动清理），指向空文件的记录不算数
+            breakfastPhoto = day.breakfastPhoto?.takeIf { photos.exists(it) },
+            lunchPhoto = day.lunchPhoto?.takeIf { photos.exists(it) },
+            dinnerPhoto = day.dinnerPhoto?.takeIf { photos.exists(it) },
+            snackPhoto = day.snackPhoto?.takeIf { photos.exists(it) },
             activityLevel = day.activityLevel
                 ?: repo.activityLevelAsOf(date)
                 ?: profiles.profile.value.activityLevel,

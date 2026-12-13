@@ -3,6 +3,7 @@ package com.fatloss.diary.di
 import android.content.Context
 import com.fatloss.diary.data.DiaryRepository
 import com.fatloss.diary.data.GoalRepository
+import com.fatloss.diary.data.PhotoStore
 import com.fatloss.diary.data.ProfileRepository
 import com.fatloss.diary.data.db.DiaryDbHelper
 
@@ -15,4 +16,5 @@ class AppContainer(context: Context) {
     val diary: DiaryRepository = DiaryRepository(dbHelper)
     val goals: GoalRepository = GoalRepository(dbHelper)
     val profile: ProfileRepository = ProfileRepository(dbHelper)
+    val photos: PhotoStore = PhotoStore(appContext)
 }

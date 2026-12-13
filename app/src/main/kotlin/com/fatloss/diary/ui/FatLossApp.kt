@@ -90,7 +90,7 @@ fun FatLossApp(container: AppContainer) {
         Box(modifier = Modifier.padding(innerPadding)) {
             when (tab) {
                 0 -> TodayScreen(
-                    viewModel = viewModel { TodayViewModel(repository, container.profile) },
+                    viewModel = viewModel { TodayViewModel(repository, container.profile, container.photos) },
                     requestDate = pendingDate,
                     onRequestConsumed = { pendingDate = null },
                     progress = progress,

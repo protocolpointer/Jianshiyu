@@ -173,7 +173,7 @@ fun SettingsScreen(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("导出 / 导入", style = MaterialTheme.typography.titleSmall)
                 Text(
-                    text = "支持导入 .xlsx 和 .csv：按表头识别「日期 / 体重 / 早午晚 / 总结」等列，体重列写了「斤」会自动换算。导入同日期会覆盖。",
+                    text = "支持导入 .xlsx 和 .csv：按表头识别「日期 / 体重 / 早午晚 / 总结」等列，体重列写了「斤」会自动换算。导入同日期会覆盖。照片只存本机，不在导出范围内。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
