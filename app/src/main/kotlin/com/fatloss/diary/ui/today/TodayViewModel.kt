@@ -27,6 +27,15 @@ data class TodayUiState(
     val snackVisible: Boolean = false,
     val unit: WeightUnit = WeightUnit.KG,
 ) {
+    /** 这一天是否写过任何内容，决定「删除」按钮是否可用。 */
+    val hasContent: Boolean
+        get() = weightKg != null ||
+            breakfast.isNotBlank() ||
+            lunch.isNotBlank() ||
+            dinner.isNotBlank() ||
+            snack.isNotBlank() ||
+            summary.isNotBlank()
+
     /** 输入框里的数字按当前单位解析，换算回 kg 再校验范围。 */
     val weightKg: Double?
         get() = weightText.toDoubleOrNull()
@@ -97,6 +106,12 @@ class TodayViewModel(
     fun setSummary(text: String) = update { it.copy(summary = text) }
 
     fun toggleSnack() = update { it.copy(snackVisible = !it.snackVisible) }
+
+    /** 手动保存：取消防抖，立刻落库。 */
+    fun saveNow() {
+        saveJob?.cancel()
+        viewModelScope.launch { persist(_state.value) }
+    }
 
     /** 清空并收起加餐栏。 */
     fun clearSnack() = update { it.copy(snack = "", snackVisible = false) }

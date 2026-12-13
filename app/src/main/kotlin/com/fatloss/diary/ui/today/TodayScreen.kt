@@ -17,10 +17,12 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -144,11 +146,23 @@ fun TodayScreen(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        TextButton(
-            onClick = { showDeleteDialog = true },
-            modifier = Modifier.align(Alignment.CenterHorizontally),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("删除这一天的记录", color = MaterialTheme.colorScheme.error)
+            Button(
+                onClick = viewModel::saveNow,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("保存")
+            }
+            OutlinedButton(
+                onClick = { showDeleteDialog = true },
+                enabled = state.hasContent,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("删除", color = if (state.hasContent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         }
 
@@ -225,18 +239,27 @@ private fun QuoteCard(date: LocalDate) {
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(
+            modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 8.dp, bottom = 16.dp),
+        ) {
+            // 「换一句」放进标题行：句子长短只影响下面的文字，不会把它推来推去
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "每日语录",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.6f),
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { quote = Quotes.next(quote) }) {
+                    Text("换一句")
+                }
+            }
             Text(
                 text = "「$quote」",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.padding(end = 8.dp),
             )
-            TextButton(
-                onClick = { quote = Quotes.next(quote) },
-                modifier = Modifier.align(Alignment.End),
-            ) {
-                Text("换一句")
-            }
         }
     }
 }
