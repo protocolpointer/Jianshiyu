@@ -31,7 +31,7 @@ class VisionRepository(private val context: Context) {
     suspend fun analyze(imageBytes: ByteArray): Result<FoodAnalysis> = withContext(Dispatchers.IO) {
         val key = apiKey()
         if (key.isBlank()) {
-            return@withContext Result.failure(VisionException("还没填 API Key"))
+            return@withContext Result.failure(VisionException(MISSING_KEY_MESSAGE))
         }
 
         val body = JSONObject().apply {
@@ -143,6 +143,9 @@ class VisionRepository(private val context: Context) {
         private const val ENDPOINT = "https://ark.cn-beijing.volces.com/api/v3/responses"
         private const val MODEL = "doubao-seed-2-1-pro-260915"
         private const val KEY_API = "api_key"
+
+        /** 没配 Key 时的统一提示，界面据此显示申请指引。 */
+        const val MISSING_KEY_MESSAGE = "还没有配置 API Key"
 
         private const val PROMPT = """你是饮食热量分析助手。看这张照片，识别里面的食物，并按下面的 JSON 返回，不要输出别的内容：
 {"foods":[{"name":"食物名","portion":"大概分量","kcal":数字}],"total_kcal":数字,"note":"一句话提醒"}

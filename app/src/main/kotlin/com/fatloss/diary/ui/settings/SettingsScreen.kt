@@ -382,8 +382,8 @@ private fun VisionCard(viewModel: VisionViewModel) {
         ) {
             Text("拍照识别热量", style = MaterialTheme.typography.titleSmall)
             Text(
-                text = "用豆包视觉模型看照片，估算这餐多少大卡。启用后照片会发到火山方舟服务器，" +
-                    "不填 Key 就完全不会联网。",
+                text = "让豆包看照片，估算这餐多少大卡。需要你自己的 API Key——" +
+                    "每个使用者各自申请，本应用不内置任何密钥，也不替你保管到别处。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -435,7 +435,13 @@ private fun VisionCard(viewModel: VisionViewModel) {
             }
 
             Text(
-                text = "在火山方舟控制台创建 API Key 后粘贴到这里；模型用 doubao-seed-2-1-pro-260915。",
+                text = "怎么申请：火山方舟控制台（console.volcengine.com/ark）→ API Key 管理 → 创建。" +
+                    "模型选 doubao-seed-2-1-pro-260915。按量计费，费用由申请者自付。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = "未填 Key 时不会联网，照片只留在本机。",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

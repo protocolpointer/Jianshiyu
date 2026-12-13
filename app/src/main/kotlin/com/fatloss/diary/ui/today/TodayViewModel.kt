@@ -52,6 +52,8 @@ data class TodayUiState(
     /** 识别结果，非空时界面弹结果框。 */
     val analysis: com.fatloss.diary.domain.model.FoodAnalysis? = null,
     val analysisError: String? = null,
+    /** 失败原因是「还没配 Key」，界面改成显示申请指引。 */
+    val analysisMissingKey: Boolean = false,
     /** 结果属于哪一餐；不为空就表示结果框开着。 */
     val analysisSlot: MealSlot? = null,
     /** 当天的基础代谢与总消耗，跟着体重和活动水平实时算。 */
@@ -239,10 +241,12 @@ class TodayViewModel(
             } else {
                 vision.analyze(bytes)
             }
+            val error = result.exceptionOrNull()?.message
             _state.value = _state.value.copy(
                 analyzing = false,
                 analysis = result.getOrNull(),
-                analysisError = result.exceptionOrNull()?.message,
+                analysisError = error,
+                analysisMissingKey = error == VisionRepository.MISSING_KEY_MESSAGE,
             )
         }
     }
@@ -260,6 +264,7 @@ class TodayViewModel(
             snackKcalText = if (slot == MealSlot.SNACK) text else state.snackKcalText,
             analysis = null,
             analysisError = null,
+            analysisMissingKey = false,
             analysisSlot = null,
         ).copy(dirty = true)
         _state.value = withEnergy(_state.value)
@@ -270,6 +275,7 @@ class TodayViewModel(
             analyzing = false,
             analysis = null,
             analysisError = null,
+            analysisMissingKey = false,
             analysisSlot = null,
         )
     }
@@ -427,6 +433,7 @@ class TodayViewModel(
             analyzing = false,
             analysis = null,
             analysisError = null,
+            analysisMissingKey = false,
             analysisSlot = null,
             // 文件可能已被删（换机恢复、手动清理），指向空文件的记录不算数
             breakfastPhoto = day.breakfastPhoto?.takeIf { photos.exists(it) },

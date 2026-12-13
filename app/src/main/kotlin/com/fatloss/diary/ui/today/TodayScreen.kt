@@ -478,16 +478,30 @@ fun TodayScreen(
                         }
 
                         state.analysisError != null -> {
-                            Text(
-                                text = state.analysisError.orEmpty(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                            Text(
-                                text = "API Key 在「我的 → 拍照识别」里设置",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            if (state.analysisMissingKey) {
+                                Text(
+                                    text = "还没有配置 API Key",
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    text = "去「我的 → 拍照识别热量」填一个自己的火山方舟 Key。" +
+                                        "每个使用者各自申请，本应用不内置任何密钥。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = "申请：火山方舟控制台 → API Key 管理 → 创建；" +
+                                        "模型 doubao-seed-2-1-pro-260915",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                Text(
+                                    text = state.analysisError.orEmpty(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
                         }
 
                         state.analysis != null -> {
@@ -545,7 +559,7 @@ fun TodayScreen(
                                 }
                             }
                         }
-                        if (state.analysisError != null) {
+                        if (state.analysisError != null && !state.analysisMissingKey) {
                             TextButton(onClick = { viewModel.analyzePhoto(slot) }) { Text("重试") }
                         }
                         TextButton(onClick = { viewModel.dismissAnalysis() }) { Text("关闭") }
