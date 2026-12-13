@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import com.fatloss.diary.domain.model.ActivityLevel
 import com.fatloss.diary.domain.model.Energy
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -458,6 +459,9 @@ private fun QuoteCard(date: LocalDate) {
     }
 }
 
+private val STEP_LABEL_WIDTH = 76.dp
+private val STEP_BUTTON_WIDTH = 58.dp
+
 @Composable
 private fun WeightCard(
     weightText: String,
@@ -469,12 +473,15 @@ private fun WeightCard(
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text("今日体重", style = MaterialTheme.typography.titleSmall)
-                TextButton(onClick = { onStep(-0.1) }) { Text("−") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "今日体重",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.width(STEP_LABEL_WIDTH),
+                )
+                TextButton(onClick = { onStep(-0.1) }, modifier = Modifier.width(STEP_BUTTON_WIDTH)) {
+                    Text("−")
+                }
                 OutlinedTextField(
                     value = weightText,
                     onValueChange = onWeightChange,
@@ -482,31 +489,39 @@ private fun WeightCard(
                     placeholder = { Text("—") },
                     suffix = { Text(unitLabel) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f).widthIn(min = 100.dp),
+                    modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { onStep(0.1) }) { Text("+") }
+                TextButton(onClick = { onStep(0.1) }, modifier = Modifier.width(STEP_BUTTON_WIDTH)) {
+                    Text("+")
+                }
             }
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.padding(top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "测量时间",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.width(STEP_LABEL_WIDTH),
                 )
-                TextButton(onClick = onPickTime) {
-                    Text(
-                        text = weightTime ?: "未填",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (weightTime != null) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                Spacer(Modifier.width(STEP_BUTTON_WIDTH))
+                // 和体重框同款：只读输入框 + 覆盖一层点击区
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onPickTime() },
+                ) {
+                    OutlinedTextField(
+                        value = weightTime.orEmpty(),
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        placeholder = { Text("未填") },
+                        modifier = Modifier.fillMaxWidth(),
                     )
+                    Box(modifier = Modifier.matchParentSize().clickable { onPickTime() })
                 }
+                Spacer(Modifier.width(STEP_BUTTON_WIDTH))
             }
         }
     }
