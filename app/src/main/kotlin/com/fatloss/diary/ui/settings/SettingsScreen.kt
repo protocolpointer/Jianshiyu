@@ -170,7 +170,7 @@ fun SettingsScreen(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("导出 / 导入", style = MaterialTheme.typography.titleSmall)
                 Text(
-                    text = "CSV 存的是 kg，换手机时导出再导入即可。导入同日期会覆盖。",
+                    text = "支持导入 .xlsx 和 .csv：按表头识别「日期 / 体重 / 早午晚 / 总结」等列，体重列写了「斤」会自动换算。导入同日期会覆盖。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -178,15 +178,20 @@ fun SettingsScreen(
                     Button(
                         onClick = { exportLauncher.launch(dataTransferViewModel.suggestedFileName()) },
                         modifier = Modifier.weight(1f),
-                    ) { Text("导出 CSV") }
+                    ) { Text("导出") }
                     Button(
                         onClick = {
                             importLauncher.launch(
-                                arrayOf("text/csv", "text/comma-separated-values", "text/plain")
+                                arrayOf(
+                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                    "text/csv",
+                                    "text/comma-separated-values",
+                                    "text/plain",
+                                )
                             )
                         },
                         modifier = Modifier.weight(1f),
-                    ) { Text("导入 CSV") }
+                    ) { Text("导入") }
                 }
                 transferMessage?.let { message ->
                     Snackbar(modifier = Modifier.fillMaxWidth()) {

@@ -2,10 +2,15 @@ package com.fatloss.diary.ui.settings
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fatloss.diary.data.DiaryCsv
 import com.fatloss.diary.data.DiaryRepository
+import com.fatloss.diary.data.ProfileRepository
+import com.fatloss.diary.data.TableImport
+import com.fatloss.diary.data.XlsxReader
+import com.fatloss.diary.domain.model.DiaryDay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,10 +20,12 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /**
- * CSV 导出 / 导入。走系统文件选择器，不申请存储权限，也不需要账号。
+ * 数据导入导出。走系统文件选择器，不申请存储权限，也不需要账号。
+ * 支持 CSV 与 xlsx；xlsx 用自带的轻量解析，不引 POI。
  */
 class DataTransferViewModel(
     private val repo: DiaryRepository,
+    private val profiles: ProfileRepository,
     private val appContext: Context,
 ) : ViewModel() {
 
@@ -53,22 +60,45 @@ class DataTransferViewModel(
 
     fun import(uri: Uri) {
         viewModelScope.launch {
-            val text = withContext(Dispatchers.IO) {
-                runCatching {
-                    appContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                }.getOrNull()
-            }
-            if (text.isNullOrBlank()) {
-                _message.value = "读取文件失败"
+            val name = displayName(uri)
+            val isXlsx = name?.endsWith(".xlsx", ignoreCase = true) == true ||
+                name?.endsWith(".xlsm", ignoreCase = true) == true
+
+            val parsed = withContext(Dispatchers.IO) { runCatching { readAndMap(uri, isXlsx) } }
+            val outcome = parsed.getOrNull()
+            if (outcome == null || outcome.days.isEmpty()) {
+                _message.value = parsed.exceptionOrNull()?.let { "导入失败：${it.message}" }
+                    ?: "文件里没有识别到可用的记录"
                 return@launch
             }
-            val days = DiaryCsv.import(text)
-            if (days.isEmpty()) {
-                _message.value = "文件里没有可用的记录"
-                return@launch
-            }
-            repo.upsertAll(days)
-            _message.value = "已导入 ${days.size} 天记录（同日期覆盖）"
+
+            repo.upsertAll(outcome.days)
+            val skipped = if (outcome.skipped > 0) "，跳过 ${outcome.skipped} 行" else ""
+            _message.value = "已导入 ${outcome.days.size} 天记录$skipped（同日期覆盖）"
         }
     }
+
+    private class Outcome(val days: List<DiaryDay>, val skipped: Int)
+
+    private fun readAndMap(uri: Uri, isXlsx: Boolean): Outcome {
+        if (isXlsx) {
+            val rows = appContext.contentResolver.openInputStream(uri)?.use {
+                XlsxReader.readFirstSheet(it)
+            } ?: error("读不到文件")
+            val result = TableImport.fromRows(rows, profiles.profile.value.unit)
+            return Outcome(result.days, result.skippedRows)
+        }
+        val text = appContext.contentResolver.openInputStream(uri)
+            ?.bufferedReader()
+            ?.use { it.readText() }
+            ?: error("读不到文件")
+        return Outcome(DiaryCsv.import(text), 0)
+    }
+
+    private fun displayName(uri: Uri): String? = runCatching {
+        appContext.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
+        }
+    }.getOrNull()
 }

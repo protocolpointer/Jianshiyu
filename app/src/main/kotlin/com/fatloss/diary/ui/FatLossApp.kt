@@ -50,7 +50,7 @@ fun FatLossApp(container: AppContainer) {
         ProfileViewModel(repository, container.profile, container.goals, container.appContext)
     }
     val dataTransferViewModel: DataTransferViewModel = viewModel {
-        DataTransferViewModel(repository, container.appContext)
+        DataTransferViewModel(repository, container.profile, container.appContext)
     }
     val progress by goalViewModel.progress.collectAsStateWithLifecycle()
 
