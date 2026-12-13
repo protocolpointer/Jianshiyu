@@ -74,3 +74,4 @@ $shot = Join-Path $shotDir 'latest.png'
 & $adb -s $Serial shell rm /sdcard/_shot.png | Out-Null
 
 Write-Host "完成：$shot" -ForegroundColor Green
+exit 0
