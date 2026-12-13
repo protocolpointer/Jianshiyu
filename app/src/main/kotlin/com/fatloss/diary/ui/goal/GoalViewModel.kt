@@ -4,13 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fatloss.diary.data.DiaryRepository
 import com.fatloss.diary.data.GoalRepository
+import com.fatloss.diary.data.ProfileRepository
 import com.fatloss.diary.domain.model.Goal
 import com.fatloss.diary.domain.model.GoalProgress
+import com.fatloss.diary.domain.model.WeightUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -25,12 +28,17 @@ data class GoalDraft(
 class GoalViewModel(
     private val diary: DiaryRepository,
     private val goals: GoalRepository,
+    private val profiles: ProfileRepository,
 ) : ViewModel() {
 
     private val _draft = MutableStateFlow(GoalDraft())
     val draft: StateFlow<GoalDraft> = _draft.asStateFlow()
 
     val goal: StateFlow<Goal?> = goals.goal
+
+    val unit: StateFlow<WeightUnit> = profiles.profile
+        .map { it.unit }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeightUnit.KG)
 
     val progress: StateFlow<GoalProgress?> =
         combine(goals.goal, diary.days) { goal, days ->
@@ -49,8 +57,19 @@ class GoalViewModel(
     init {
         viewModelScope.launch {
             diary.ensureLoaded()
+            profiles.ensureLoaded()
             goals.ensureLoaded()
             goals.goal.value?.let { prefill(it) }
+        }
+        // 换单位时把表单里的数字一起换算，否则 78.3 会被当成 78.3 斤
+        var lastUnit = profiles.profile.value.unit
+        viewModelScope.launch {
+            profiles.profile.collect { profile ->
+                if (profile.unit != lastUnit) {
+                    lastUnit = profile.unit
+                    goals.goal.value?.let { prefill(it) }
+                }
+            }
         }
     }
 
@@ -65,18 +84,20 @@ class GoalViewModel(
             .filter { it.weightKg != null }
             .maxByOrNull { it.date }
             ?.weightKg
+        val unit = profiles.profile.value.unit
         _draft.value = GoalDraft(
-            startWeightText = base?.let { format(it) } ?: "",
-            goalWeightText = base?.let { format((it - 5.0).coerceAtLeast(20.0)) } ?: "",
+            startWeightText = base?.let { display(unit, it) } ?: "",
+            goalWeightText = base?.let { display(unit, (it - 5.0).coerceAtLeast(20.0)) } ?: "",
             targetDate = LocalDate.now().plusDays(90),
             error = null,
         )
     }
 
     private fun prefill(goal: Goal) {
+        val unit = profiles.profile.value.unit
         _draft.value = GoalDraft(
-            startWeightText = format(goal.startWeightKg),
-            goalWeightText = format(goal.goalWeightKg),
+            startWeightText = display(unit, goal.startWeightKg),
+            goalWeightText = display(unit, goal.goalWeightKg),
             targetDate = goal.targetDate,
             error = null,
         )
@@ -96,13 +117,16 @@ class GoalViewModel(
 
     fun save() {
         val draft = _draft.value
-        val start = draft.startWeightText.toDoubleOrNull()
-        val goalWeight = draft.goalWeightText.toDoubleOrNull()
+        val unit = profiles.profile.value.unit
+        val start = draft.startWeightText.toDoubleOrNull()?.let { unit.toKg(it) }
+        val goalWeight = draft.goalWeightText.toDoubleOrNull()?.let { unit.toKg(it) }
         val targetDate = draft.targetDate
 
         val error = when {
-            start == null || start !in 20.0..300.0 -> "起始体重请填 20–300 之间的数字"
-            goalWeight == null || goalWeight !in 20.0..300.0 -> "目标体重请填 20–300 之间的数字"
+            start == null || start !in 20.0..300.0 ->
+                "起始体重请填 ${display(unit, 20.0)}–${display(unit, 300.0)} ${unit.label}"
+            goalWeight == null || goalWeight !in 20.0..300.0 ->
+                "目标体重请填 ${display(unit, 20.0)}–${display(unit, 300.0)} ${unit.label}"
             targetDate == null -> "还没选目标日期"
             goalWeight >= start -> "目标体重必须小于起始体重"
             !targetDate.isAfter(LocalDate.now()) -> "目标日期要晚于今天"
@@ -128,10 +152,8 @@ class GoalViewModel(
 
     private fun roundToTenth(value: Double): Double = Math.round(value * 10.0) / 10.0
 
-    private fun sanitize(text: String): String =
-        text.filter { it.isDigit() || it == '.' }.take(5)
+    private fun display(unit: WeightUnit, kg: Double): String = "%.1f".format(unit.fromKg(kg))
 
-    private fun format(value: Double): String =
-        if (value == value.toLong().toDouble()) value.toLong().toString()
-        else String.format("%.1f", value)
+    private fun sanitize(text: String): String =
+        text.filter { it.isDigit() || it == '.' }.take(6)
 }

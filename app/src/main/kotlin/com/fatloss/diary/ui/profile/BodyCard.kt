@@ -1,0 +1,163 @@
+package com.fatloss.diary.ui.profile
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.fatloss.diary.domain.model.BmiCategory
+import com.fatloss.diary.domain.model.WeightUnit
+
+private val underweightColor = Color(0xFF5B9BD5)
+private val normalColor = Color(0xFF4CAF7D)
+private val overweightColor = Color(0xFFE0A32E)
+private val obeseColor = Color(0xFFD9534F)
+
+private fun BmiCategory.color(): Color = when (this) {
+    BmiCategory.UNDERWEIGHT -> underweightColor
+    BmiCategory.NORMAL -> normalColor
+    BmiCategory.OVERWEIGHT -> overweightColor
+    BmiCategory.OBESE -> obeseColor
+}
+
+@Composable
+fun BodyCard(
+    state: ProfileUiState,
+    onHeightChange: (String) -> Unit,
+    onUnitChange: (WeightUnit) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("身体数据", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WeightUnit.entries.forEach { unit ->
+                        FilterChip(
+                            selected = state.unit == unit,
+                            onClick = { onUnitChange(unit) },
+                            label = { Text(unit.label) },
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedTextField(
+                    value = state.heightText,
+                    onValueChange = onHeightChange,
+                    label = { Text("身高") },
+                    suffix = { Text("cm") },
+                    singleLine = true,
+                    isError = state.heightError != null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.width(160.dp),
+                )
+                val bmi = state.bmi
+                if (bmi != null) {
+                    Column {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = bmi.text,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "  BMI",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            text = bmi.category.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = bmi.category.color(),
+                        )
+                    }
+                } else {
+                    Text(
+                        text = if (state.currentWeightKg == null) "记录体重后计算 BMI" else "填身高后计算 BMI",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            state.heightError?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+
+            if (state.bmi != null) {
+                BmiScale(active = state.bmi.category)
+                Text(
+                    text = "中国成人标准：<18.5 偏瘦 · 18.5–23.9 正常 · 24–27.9 超重 · ≥28 肥胖",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            state.goalBmi?.let { goalBmi ->
+                Text(
+                    text = "目标体重对应 BMI ${goalBmi.text}（${goalBmi.category.label}）",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** 四段色带，当前所处区间高亮。 */
+@Composable
+private fun BmiScale(active: BmiCategory) {
+    val segments = listOf(
+        Triple(BmiCategory.UNDERWEIGHT, 4.5f, underweightColor),
+        Triple(BmiCategory.NORMAL, 5.5f, normalColor),
+        Triple(BmiCategory.OVERWEIGHT, 4f, overweightColor),
+        Triple(BmiCategory.OBESE, 4f, obeseColor),
+    )
+    Row(modifier = Modifier.fillMaxWidth().height(10.dp)) {
+        segments.forEachIndexed { index, (category, weight, color) ->
+            Box(
+                modifier = Modifier
+                    .weight(weight)
+                    .height(10.dp)
+                    .clip(
+                        RoundedCornerShape(
+                            topStart = if (index == 0) 5.dp else 0.dp,
+                            bottomStart = if (index == 0) 5.dp else 0.dp,
+                            topEnd = if (index == segments.lastIndex) 5.dp else 0.dp,
+                            bottomEnd = if (index == segments.lastIndex) 5.dp else 0.dp,
+                        )
+                    )
+                    .background(color = if (category == active) color else color.copy(alpha = 0.22f)),
+            )
+        }
+    }
+}

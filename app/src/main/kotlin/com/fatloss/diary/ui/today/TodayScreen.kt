@@ -82,6 +82,7 @@ fun TodayScreen(
 
         WeightCard(
             weightText = state.weightText,
+            unitLabel = state.unit.label,
             onWeightChange = viewModel::setWeightText,
             onStep = viewModel::stepWeight,
         )
@@ -142,6 +143,7 @@ fun TodayScreen(
             Surface(tonalElevation = 3.dp) {
                 MiniProgress(
                     progress = it,
+                    unit = state.unit,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -210,6 +212,7 @@ private fun QuoteCard(date: LocalDate) {
 @Composable
 private fun WeightCard(
     weightText: String,
+    unitLabel: String,
     onWeightChange: (String) -> Unit,
     onStep: (Double) -> Unit,
 ) {
@@ -226,7 +229,7 @@ private fun WeightCard(
                 onValueChange = onWeightChange,
                 singleLine = true,
                 placeholder = { Text("—") },
-                suffix = { Text("kg") },
+                suffix = { Text(unitLabel) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f).widthIn(min = 120.dp),
             )

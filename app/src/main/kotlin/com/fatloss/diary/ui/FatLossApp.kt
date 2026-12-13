@@ -29,6 +29,7 @@ import com.fatloss.diary.di.AppContainer
 import com.fatloss.diary.ui.goal.GoalViewModel
 import com.fatloss.diary.ui.history.HistoryScreen
 import com.fatloss.diary.ui.history.HistoryViewModel
+import com.fatloss.diary.ui.profile.ProfileViewModel
 import com.fatloss.diary.ui.settings.SettingsScreen
 import com.fatloss.diary.ui.today.TodayScreen
 import com.fatloss.diary.ui.today.TodayViewModel
@@ -41,13 +42,18 @@ fun FatLossApp(container: AppContainer) {
     var pendingDate by remember { mutableStateOf<LocalDate?>(null) }
     val repository = container.diary
 
-    val goalViewModel: GoalViewModel = viewModel { GoalViewModel(repository, container.goals) }
+    val goalViewModel: GoalViewModel = viewModel {
+        GoalViewModel(repository, container.goals, container.profile)
+    }
+    val profileViewModel: ProfileViewModel = viewModel {
+        ProfileViewModel(repository, container.profile, container.goals)
+    }
     val progress by goalViewModel.progress.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("减脂日记") },
+                title = { Text("脱肥鱼") },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -80,21 +86,24 @@ fun FatLossApp(container: AppContainer) {
         Box(modifier = Modifier.padding(innerPadding)) {
             when (tab) {
                 0 -> TodayScreen(
-                    viewModel = viewModel { TodayViewModel(repository) },
+                    viewModel = viewModel { TodayViewModel(repository, container.profile) },
                     requestDate = pendingDate,
                     onRequestConsumed = { pendingDate = null },
                     progress = progress,
                 )
 
                 1 -> HistoryScreen(
-                    viewModel = viewModel { HistoryViewModel(repository) },
+                    viewModel = viewModel { HistoryViewModel(repository, container.profile) },
                     onOpenDay = { date ->
                         pendingDate = date
                         tab = 0
                     },
                 )
 
-                else -> SettingsScreen(goalViewModel = goalViewModel)
+                else -> SettingsScreen(
+                    goalViewModel = goalViewModel,
+                    profileViewModel = profileViewModel,
+                )
             }
         }
     }

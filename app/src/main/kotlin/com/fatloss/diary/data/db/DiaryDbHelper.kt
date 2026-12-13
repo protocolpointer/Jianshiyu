@@ -6,6 +6,8 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.fatloss.diary.domain.model.DiaryDay
 import com.fatloss.diary.domain.model.Goal
+import com.fatloss.diary.domain.model.Profile
+import com.fatloss.diary.domain.model.WeightUnit
 import java.time.LocalDate
 
 /**
@@ -18,11 +20,14 @@ class DiaryDbHelper(context: Context) :
     override fun onCreate(db: SQLiteDatabase) {
         createDailyLog(db)
         createGoal(db)
+        createProfile(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // v1 只有 daily_log；v2 增加 goal。只补建缺失的表，不动已有记录。
         if (oldVersion < 2) createGoal(db)
+        // v3 增加 profile（身高、体重单位）
+        if (oldVersion < 3) createProfile(db)
     }
 
     private fun createDailyLog(db: SQLiteDatabase) {
@@ -51,6 +56,18 @@ class DiaryDbHelper(context: Context) :
                 $COL_GOAL_TARGET      REAL NOT NULL,
                 $COL_GOAL_START_DATE  TEXT NOT NULL,
                 $COL_GOAL_TARGET_DATE TEXT NOT NULL
+            )
+            """.trimIndent()
+        )
+    }
+
+    private fun createProfile(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE $TABLE_PROFILE (
+                $COL_PROFILE_ID     INTEGER PRIMARY KEY CHECK ($COL_PROFILE_ID = 1),
+                $COL_HEIGHT_CM      REAL,
+                $COL_WEIGHT_UNIT    TEXT NOT NULL DEFAULT 'KG'
             )
             """.trimIndent()
         )
@@ -128,9 +145,29 @@ class DiaryDbHelper(context: Context) :
         writableDatabase.insertWithOnConflict(TABLE_GOAL, null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
+    fun readProfile(): Profile {
+        readableDatabase.query(TABLE_PROFILE, null, null, null, null, null, null).use { c ->
+            if (!c.moveToFirst()) return Profile()
+            val heightIndex = c.getColumnIndexOrThrow(COL_HEIGHT_CM)
+            return Profile(
+                heightCm = if (c.isNull(heightIndex)) null else c.getDouble(heightIndex),
+                unit = WeightUnit.fromName(c.getString(c.getColumnIndexOrThrow(COL_WEIGHT_UNIT))),
+            )
+        }
+    }
+
+    fun saveProfile(profile: Profile) {
+        val values = ContentValues().apply {
+            put(COL_PROFILE_ID, 1)
+            if (profile.heightCm == null) putNull(COL_HEIGHT_CM) else put(COL_HEIGHT_CM, profile.heightCm)
+            put(COL_WEIGHT_UNIT, profile.unit.name)
+        }
+        writableDatabase.insertWithOnConflict(TABLE_PROFILE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
     private companion object {
         const val DB_NAME = "fatloss.db"
-        const val DB_VERSION = 2
+        const val DB_VERSION = 3
         const val TABLE = "daily_log"
         const val COL_DATE = "date"
         const val COL_WEIGHT = "weight_kg"
@@ -140,6 +177,11 @@ class DiaryDbHelper(context: Context) :
         const val COL_SNACK = "snack"
         const val COL_SUMMARY = "summary"
         const val COL_UPDATED_AT = "updated_at"
+
+        const val TABLE_PROFILE = "profile"
+        const val COL_PROFILE_ID = "id"
+        const val COL_HEIGHT_CM = "height_cm"
+        const val COL_WEIGHT_UNIT = "weight_unit"
 
         const val TABLE_GOAL = "goal"
         const val COL_GOAL_ID = "id"

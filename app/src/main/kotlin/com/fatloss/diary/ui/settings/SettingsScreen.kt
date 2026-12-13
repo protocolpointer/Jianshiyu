@@ -31,8 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fatloss.diary.domain.model.PaceStatus
 import com.fatloss.diary.ui.goal.GoalViewModel
 import com.fatloss.diary.ui.goal.ProgressCard
+import com.fatloss.diary.ui.profile.BodyCard
+import com.fatloss.diary.ui.profile.ProfileViewModel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -43,10 +46,16 @@ private val dayFormatter = DateTimeFormatter.ofPattern("yyyy年M月d日", Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(goalViewModel: GoalViewModel, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    goalViewModel: GoalViewModel,
+    profileViewModel: ProfileViewModel,
+    modifier: Modifier = Modifier,
+) {
     val progress by goalViewModel.progress.collectAsStateWithLifecycle()
     val draft by goalViewModel.draft.collectAsStateWithLifecycle()
     val goal by goalViewModel.goal.collectAsStateWithLifecycle()
+    val unit by goalViewModel.unit.collectAsStateWithLifecycle()
+    val profileState by profileViewModel.state.collectAsStateWithLifecycle()
     var showDatePicker by remember { mutableStateOf(false) }
 
     // 首次进入时用已保存的目标预填；用户正在改的内容不覆盖
@@ -63,7 +72,13 @@ fun SettingsScreen(goalViewModel: GoalViewModel, modifier: Modifier = Modifier) 
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        progress?.let { ProgressCard(it) }
+        progress?.let { ProgressCard(it, unit) }
+
+        BodyCard(
+            state = profileState,
+            onHeightChange = profileViewModel::setHeightText,
+            onUnitChange = profileViewModel::setUnit,
+        )
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -73,7 +88,7 @@ fun SettingsScreen(goalViewModel: GoalViewModel, modifier: Modifier = Modifier) 
                 Text(
                     text = when {
                         goal == null -> "设定目标"
-                        progress?.status?.name == "ACHIEVED" -> "目标已达成，要不再定一个？"
+                        progress?.status == PaceStatus.ACHIEVED -> "目标已达成，要不再定一个？"
                         else -> "修改目标"
                     },
                     style = MaterialTheme.typography.titleSmall,
@@ -87,7 +102,7 @@ fun SettingsScreen(goalViewModel: GoalViewModel, modifier: Modifier = Modifier) 
                         value = draft.startWeightText,
                         onValueChange = goalViewModel::setStartWeight,
                         label = { Text("起始体重") },
-                        suffix = { Text("kg") },
+                        suffix = { Text(unit.label) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
@@ -96,7 +111,7 @@ fun SettingsScreen(goalViewModel: GoalViewModel, modifier: Modifier = Modifier) 
                         value = draft.goalWeightText,
                         onValueChange = goalViewModel::setGoalWeight,
                         label = { Text("目标体重") },
-                        suffix = { Text("kg") },
+                        suffix = { Text(unit.label) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),

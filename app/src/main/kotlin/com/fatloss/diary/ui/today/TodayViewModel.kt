@@ -3,7 +3,9 @@ package com.fatloss.diary.ui.today
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fatloss.diary.data.DiaryRepository
+import com.fatloss.diary.data.ProfileRepository
 import com.fatloss.diary.domain.model.DiaryDay
+import com.fatloss.diary.domain.model.WeightUnit
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,14 +25,21 @@ data class TodayUiState(
     val canGoNext: Boolean = false,
     val lastSavedAt: Long? = null,
     val snackVisible: Boolean = false,
+    val unit: WeightUnit = WeightUnit.KG,
 ) {
+    /** 输入框里的数字按当前单位解析，换算回 kg 再校验范围。 */
     val weightKg: Double?
-        get() = weightText.toDoubleOrNull()?.takeIf { it in 20.0..300.0 }
+        get() = weightText.toDoubleOrNull()
+            ?.let { unit.toKg(it) }
+            ?.takeIf { it in 20.0..300.0 }
 }
 
-class TodayViewModel(private val repo: DiaryRepository) : ViewModel() {
+class TodayViewModel(
+    private val repo: DiaryRepository,
+    private val profiles: ProfileRepository,
+) : ViewModel() {
 
-    private val _state = MutableStateFlow(TodayUiState(date = LocalDate.now(), canGoNext = false))
+    private val _state = MutableStateFlow(TodayUiState(date = LocalDate.now()))
     val state: StateFlow<TodayUiState> = _state.asStateFlow()
 
     private var saveJob: Job? = null
@@ -39,8 +48,17 @@ class TodayViewModel(private val repo: DiaryRepository) : ViewModel() {
     init {
         viewModelScope.launch {
             repo.ensureLoaded()
+            profiles.ensureLoaded()
             loaded = true
             load(_state.value.date)
+        }
+        // 切换单位后，输入框和已保存的数值都要按新单位重新展示
+        viewModelScope.launch {
+            profiles.profile.collect { profile ->
+                if (loaded && profile.unit != _state.value.unit) {
+                    load(_state.value.date)
+                }
+            }
         }
     }
 
@@ -60,14 +78,16 @@ class TodayViewModel(private val repo: DiaryRepository) : ViewModel() {
     }
 
     fun setWeightText(text: String) {
-        val filtered = text.filter { it.isDigit() || it == '.' }.take(5)
+        val filtered = text.filter { it.isDigit() || it == '.' }.take(6)
         update { it.copy(weightText = filtered) }
     }
 
-    fun stepWeight(delta: Double) {
-        val current = _state.value.weightKg ?: return
-        val next = (current + delta).coerceIn(20.0, 300.0)
-        update { it.copy(weightText = formatWeight(next)) }
+    /** delta 以当前显示单位计。 */
+    fun stepWeight(deltaInUnit: Double) {
+        val currentKg = _state.value.weightKg ?: return
+        val unit = _state.value.unit
+        val nextKg = unit.toKg(unit.fromKg(currentKg) + deltaInUnit).coerceIn(20.0, 300.0)
+        update { it.copy(weightText = formatInUnit(unit, nextKg)) }
     }
 
     fun setBreakfast(text: String) = update { it.copy(breakfast = text) }
@@ -117,9 +137,10 @@ class TodayViewModel(private val repo: DiaryRepository) : ViewModel() {
 
     private fun load(date: LocalDate) {
         val day = repo.dayOrEmpty(date)
+        val unit = profiles.profile.value.unit
         _state.value = TodayUiState(
             date = date,
-            weightText = day.weightKg?.let { formatWeight(it) } ?: "",
+            weightText = day.weightKg?.let { formatInUnit(unit, it) } ?: "",
             breakfast = day.breakfast,
             lunch = day.lunch,
             dinner = day.dinner,
@@ -128,12 +149,12 @@ class TodayViewModel(private val repo: DiaryRepository) : ViewModel() {
             canGoNext = date.isBefore(LocalDate.now()),
             lastSavedAt = null,
             snackVisible = day.snack.isNotBlank(),
+            unit = unit,
         )
     }
 
     /** 体重只保留一位小数，防止误输入 78.62 这种值污染进度计算。 */
     private fun roundToTenth(value: Double): Double = Math.round(value * 10.0) / 10.0
 
-    private fun formatWeight(value: Double): String =
-        if (value == value.toLong().toDouble()) value.toLong().toString() else String.format("%.1f", value)
+    private fun formatInUnit(unit: WeightUnit, kg: Double): String = "%.1f".format(unit.fromKg(kg))
 }

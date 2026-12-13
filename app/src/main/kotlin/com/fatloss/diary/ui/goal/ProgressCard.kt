@@ -14,9 +14,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.fatloss.diary.domain.model.GoalProgress
 import com.fatloss.diary.domain.model.PaceStatus
+import com.fatloss.diary.domain.model.WeightUnit
 import kotlin.math.roundToInt
 
 private fun paceLabel(status: PaceStatus): String = when (status) {
@@ -27,9 +29,11 @@ private fun paceLabel(status: PaceStatus): String = when (status) {
     PaceStatus.UNKNOWN -> "记录体重后才有进度"
 }
 
+private fun fmt(unit: WeightUnit, kg: Double): String = "%.1f".format(unit.fromKg(kg))
+
 /** 「我的」页顶部的完整进度卡：两条进度条并排对比。 */
 @Composable
-fun ProgressCard(progress: GoalProgress, modifier: Modifier = Modifier) {
+fun ProgressCard(progress: GoalProgress, unit: WeightUnit, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -40,7 +44,7 @@ fun ProgressCard(progress: GoalProgress, modifier: Modifier = Modifier) {
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "${fmt(progress.startWeightKg)} → ${fmt(progress.goalWeightKg)} kg",
+                    text = "${fmt(unit, progress.startWeightKg)} → ${fmt(unit, progress.goalWeightKg)} ${unit.label}",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.weight(1f),
@@ -53,13 +57,21 @@ fun ProgressCard(progress: GoalProgress, modifier: Modifier = Modifier) {
             }
 
             Text(
-                text = summaryLine(progress),
+                text = summaryLine(progress, unit),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
 
-            BarRow(label = "时间", fraction = progress.timeFraction, contentColor = MaterialTheme.colorScheme.onPrimaryContainer)
-            BarRow(label = "减重", fraction = progress.weightFraction, contentColor = MaterialTheme.colorScheme.onPrimaryContainer)
+            BarRow(
+                label = "时间",
+                fraction = progress.timeFraction,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            BarRow(
+                label = "减重",
+                fraction = progress.weightFraction,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
 
             Text(
                 text = paceLabel(progress.status),
@@ -70,19 +82,19 @@ fun ProgressCard(progress: GoalProgress, modifier: Modifier = Modifier) {
     }
 }
 
-private fun summaryLine(progress: GoalProgress): String {
+private fun summaryLine(progress: GoalProgress, unit: WeightUnit): String {
     val current = progress.currentWeightKg ?: return "还没有体重记录"
     val lost = progress.lostKg ?: 0.0
-    val total = progress.totalToLoseKg
     return if (progress.hasGained) {
-        "当前 ${fmt(current)} kg · 比起始重了 ${fmt(-lost)} kg"
+        "当前 ${fmt(unit, current)} ${unit.label} · 比起始重了 ${fmt(unit, -lost)} ${unit.label}"
     } else {
-        "当前 ${fmt(current)} kg · 已减 ${fmt(lost.coerceAtLeast(0.0))} / ${fmt(total)} kg"
+        val total = progress.totalToLoseKg
+        "当前 ${fmt(unit, current)} ${unit.label} · 已减 ${fmt(unit, lost.coerceAtLeast(0.0))} / ${fmt(unit, total)} ${unit.label}"
     }
 }
 
 @Composable
-private fun BarRow(label: String, fraction: Float, contentColor: androidx.compose.ui.graphics.Color) {
+private fun BarRow(label: String, fraction: Float, contentColor: Color) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -109,7 +121,7 @@ private fun BarRow(label: String, fraction: Float, contentColor: androidx.compos
 
 /** 「今日」页底部的迷你进度，抬头就能看见。 */
 @Composable
-fun MiniProgress(progress: GoalProgress, modifier: Modifier = Modifier) {
+fun MiniProgress(progress: GoalProgress, unit: WeightUnit, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -124,10 +136,15 @@ fun MiniProgress(progress: GoalProgress, modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        BarRow(label = "时间", fraction = progress.timeFraction, contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
-        BarRow(label = "减重", fraction = progress.weightFraction, contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+        BarRow(
+            label = "时间",
+            fraction = progress.timeFraction,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        BarRow(
+            label = "减重",
+            fraction = progress.weightFraction,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
-
-private fun fmt(value: Double): String =
-    if (value == value.toLong().toDouble()) value.toLong().toString() else String.format("%.1f", value)

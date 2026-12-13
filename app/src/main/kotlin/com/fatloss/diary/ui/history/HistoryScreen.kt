@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fatloss.diary.domain.model.DiaryDay
+import com.fatloss.diary.domain.model.WeightUnit
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -48,7 +49,7 @@ fun HistoryScreen(
     ) {
         item { StatsCard(state) }
         items(state.days, key = { it.date.toEpochDay() }) { day ->
-            DayRow(day = day, onClick = { onOpenDay(day.date) })
+            DayRow(day = day, unit = state.unit, onClick = { onOpenDay(day.date) })
         }
     }
 }
@@ -79,7 +80,7 @@ private fun StatItem(label: String, value: String) {
 }
 
 @Composable
-private fun DayRow(day: DiaryDay, onClick: () -> Unit) {
+private fun DayRow(day: DiaryDay, unit: WeightUnit, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -89,7 +90,7 @@ private fun DayRow(day: DiaryDay, onClick: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = day.weightKg?.let { "%.1f kg".format(it) } ?: "未称重",
+                    text = day.weightKg?.let { "${unit.format(it)} ${unit.label}" } ?: "未称重",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
