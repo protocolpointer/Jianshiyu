@@ -39,6 +39,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,6 +86,7 @@ fun TodayScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showSavedDialog by remember { mutableStateOf(false) }
+    var showWeightTimePicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(requestDate) {
         if (requestDate != null) {
@@ -114,13 +117,16 @@ fun TodayScreen(
         WeightCard(
             weightText = state.weightText,
             unitLabel = state.unit.label,
+            weightTime = state.weightTime,
             onWeightChange = viewModel::setWeightText,
             onStep = viewModel::stepWeight,
+            onPickTime = { showWeightTimePicker = true },
         )
 
         EnergyCard(
             activityLevel = state.activityLevel,
             onActivityChange = viewModel::setActivityLevel,
+            bmrKcal = state.bmrKcal,
             tdeeKcal = state.tdeeKcal,
             cutTargetKcal = state.cutTargetKcal,
             hasWeight = state.weightKg != null,
@@ -281,6 +287,31 @@ fun TodayScreen(
         )
     }
 
+    if (showWeightTimePicker) {
+        val initial = state.weightTime?.split(":")?.mapNotNull { it.toIntOrNull() }
+        val timeState = rememberTimePickerState(
+            initialHour = initial?.getOrNull(0) ?: java.time.LocalTime.now().hour,
+            initialMinute = initial?.getOrNull(1) ?: java.time.LocalTime.now().minute,
+            is24Hour = true,
+        )
+        AlertDialog(
+            onDismissRequest = { showWeightTimePicker = false },
+            title = { Text("称重时间") },
+            text = { TimePicker(state = timeState) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.setWeightTime(timeState.hour, timeState.minute)
+                        showWeightTimePicker = false
+                    },
+                ) { Text("确定") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showWeightTimePicker = false }) { Text("取消") }
+            },
+        )
+    }
+
     if (showSavedDialog) {
         AlertDialog(
             onDismissRequest = { showSavedDialog = false },
@@ -431,27 +462,52 @@ private fun QuoteCard(date: LocalDate) {
 private fun WeightCard(
     weightText: String,
     unitLabel: String,
+    weightTime: String?,
     onWeightChange: (String) -> Unit,
     onStep: (Double) -> Unit,
+    onPickTime: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text("体重", style = MaterialTheme.typography.titleSmall)
-            TextButton(onClick = { onStep(-0.1) }) { Text("−") }
-            OutlinedTextField(
-                value = weightText,
-                onValueChange = onWeightChange,
-                singleLine = true,
-                placeholder = { Text("—") },
-                suffix = { Text(unitLabel) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.weight(1f).widthIn(min = 120.dp),
-            )
-            TextButton(onClick = { onStep(0.1) }) { Text("+") }
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("今日体重", style = MaterialTheme.typography.titleSmall)
+                TextButton(onClick = { onStep(-0.1) }) { Text("−") }
+                OutlinedTextField(
+                    value = weightText,
+                    onValueChange = onWeightChange,
+                    singleLine = true,
+                    placeholder = { Text("—") },
+                    suffix = { Text(unitLabel) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f).widthIn(min = 100.dp),
+                )
+                TextButton(onClick = { onStep(0.1) }) { Text("+") }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "测量时间",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onPickTime) {
+                    Text(
+                        text = weightTime ?: "未填",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (weightTime != null) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
         }
     }
 }
@@ -560,6 +616,7 @@ private fun KcalInput(value: String, onChange: (String) -> Unit) {
 private fun EnergyCard(
     activityLevel: ActivityLevel?,
     onActivityChange: (ActivityLevel) -> Unit,
+    bmrKcal: Int?,
     tdeeKcal: Int?,
     cutTargetKcal: Int?,
     hasWeight: Boolean,
@@ -591,6 +648,21 @@ private fun EnergyCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+
+            if (bmrKcal != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "基础代谢",
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "$bmrKcal 大卡/天",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
 
             when {

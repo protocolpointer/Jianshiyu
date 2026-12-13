@@ -153,32 +153,6 @@ fun BodyCard(
             }
 
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // 活动水平已移到「今日」页，按天记录；这里只留基础代谢
-            state.bmrKcal?.let {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "基础代谢",
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = "$it 大卡/天",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                Text(
-                    text = "按最新体重（${weightBasis(state)}）估算 · Mifflin-St Jeor，误差约 ±10%",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } ?: Text(
-                text = "填好身高、性别、年龄后显示基础代谢",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             if (state.bmi != null) {
                 BmiScale(active = state.bmi.category)
                 Text(

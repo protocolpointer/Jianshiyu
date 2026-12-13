@@ -36,6 +36,8 @@ data class TodayUiState(
     val dinnerKcalText: String = "",
     val snackKcalText: String = "",
     val activityLevel: ActivityLevel? = null,
+    /** 称重时间 HH:mm。 */
+    val weightTime: String? = null,
     /** 当天的基础代谢与总消耗，跟着体重和活动水平实时算。 */
     val bmrKcal: Int? = null,
     val tdeeKcal: Int? = null,
@@ -165,6 +167,10 @@ class TodayViewModel(
     fun setDinnerKcal(text: String) = update { it.copy(dinnerKcalText = sanitizeKcal(text)) }
     fun setSnackKcal(text: String) = update { it.copy(snackKcalText = sanitizeKcal(text)) }
 
+    fun setWeightTime(hour: Int, minute: Int) = update {
+        it.copy(weightTime = "%02d:%02d".format(hour, minute))
+    }
+
     /** 再点一次已选中的活动水平就清空。 */
     fun setActivityLevel(level: ActivityLevel) = update {
         it.copy(activityLevel = if (it.activityLevel == level) null else level)
@@ -216,6 +222,7 @@ class TodayViewModel(
             dinnerKcal = kcalOf(state.dinnerKcalText),
             snackKcal = kcalOf(state.snackKcalText),
             activityLevel = state.activityLevel,
+            weightTime = state.weightTime,
         )
         // 全空的日期不落库；原本有内容被清空的则删掉，避免留下幽灵空行
         if (day.hasContent) repo.save(day) else repo.delete(state.date)
@@ -249,6 +256,7 @@ class TodayViewModel(
             snackKcalText = day.snackKcal?.toString() ?: "",
             // 当天没设过就沿用之前最近一次的选择
             // 优先级：当天设过 > 之前最近一次 > 档案里的默认值
+            weightTime = day.weightTime,
             activityLevel = day.activityLevel
                 ?: repo.activityLevelAsOf(date)
                 ?: profiles.profile.value.activityLevel,
