@@ -10,7 +10,8 @@ import com.fatloss.diary.data.db.DiaryDbHelper
  * 手动依赖装配。单模块小应用不需要 Hilt，省一层注解处理也让构建更快更稳。
  */
 class AppContainer(context: Context) {
-    private val dbHelper = DiaryDbHelper(context.applicationContext)
+    val appContext: Context = context.applicationContext
+    private val dbHelper = DiaryDbHelper(appContext)
     val diary: DiaryRepository = DiaryRepository(dbHelper)
     val goals: GoalRepository = GoalRepository(dbHelper)
     val profile: ProfileRepository = ProfileRepository(dbHelper)

@@ -79,6 +79,9 @@ dependencies {
   androidTestImplementation(libs.androidx.test.runner)
   androidTestImplementation(libs.androidx.test.espresso.core)
 
+  // 每日提醒
+  implementation(libs.androidx.work.runtime)
+
   // 图标（底部导航用）
   implementation(libs.androidx.compose.material.icons.core)
 }

@@ -35,6 +35,16 @@ class DiaryRepository(private val helper: DiaryDbHelper) {
         _days.value = _days.value + (stamped.date to stamped)
     }
 
+    /** 批量写入（CSV 导入用）。同一天覆盖。 */
+    suspend fun upsertAll(days: List<DiaryDay>) {
+        if (days.isEmpty()) return
+        val stamped = days.map { it.copy(updatedAt = System.currentTimeMillis()) }
+        withContext(Dispatchers.IO) { stamped.forEach { helper.upsert(it) } }
+        val merged = _days.value.toMutableMap()
+        stamped.forEach { merged[it.date] = it }
+        _days.value = merged
+    }
+
     suspend fun delete(date: LocalDate) {
         withContext(Dispatchers.IO) { helper.delete(date) }
         _days.value = _days.value - date

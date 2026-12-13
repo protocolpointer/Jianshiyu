@@ -28,6 +28,8 @@ class DiaryDbHelper(context: Context) :
         if (oldVersion < 2) createGoal(db)
         // v3 增加 profile（身高、体重单位）
         if (oldVersion < 3) createProfile(db)
+        // v4 给已存在的 profile 表补提醒相关列
+        if (oldVersion >= 3 && oldVersion < 4) addReminderColumns(db)
     }
 
     private fun createDailyLog(db: SQLiteDatabase) {
@@ -65,12 +67,21 @@ class DiaryDbHelper(context: Context) :
         db.execSQL(
             """
             CREATE TABLE $TABLE_PROFILE (
-                $COL_PROFILE_ID     INTEGER PRIMARY KEY CHECK ($COL_PROFILE_ID = 1),
-                $COL_HEIGHT_CM      REAL,
-                $COL_WEIGHT_UNIT    TEXT NOT NULL DEFAULT 'KG'
+                $COL_PROFILE_ID       INTEGER PRIMARY KEY CHECK ($COL_PROFILE_ID = 1),
+                $COL_HEIGHT_CM        REAL,
+                $COL_WEIGHT_UNIT      TEXT NOT NULL DEFAULT 'KG',
+                $COL_REMINDER_ON      INTEGER NOT NULL DEFAULT 0,
+                $COL_REMINDER_HOUR    INTEGER NOT NULL DEFAULT 20,
+                $COL_REMINDER_MINUTE  INTEGER NOT NULL DEFAULT 30
             )
             """.trimIndent()
         )
+    }
+
+    private fun addReminderColumns(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE $TABLE_PROFILE ADD COLUMN $COL_REMINDER_ON INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE $TABLE_PROFILE ADD COLUMN $COL_REMINDER_HOUR INTEGER NOT NULL DEFAULT 20")
+        db.execSQL("ALTER TABLE $TABLE_PROFILE ADD COLUMN $COL_REMINDER_MINUTE INTEGER NOT NULL DEFAULT 30")
     }
 
     fun readAll(): List<DiaryDay> {
@@ -152,6 +163,9 @@ class DiaryDbHelper(context: Context) :
             return Profile(
                 heightCm = if (c.isNull(heightIndex)) null else c.getDouble(heightIndex),
                 unit = WeightUnit.fromName(c.getString(c.getColumnIndexOrThrow(COL_WEIGHT_UNIT))),
+                reminderEnabled = c.getInt(c.getColumnIndexOrThrow(COL_REMINDER_ON)) != 0,
+                reminderHour = c.getInt(c.getColumnIndexOrThrow(COL_REMINDER_HOUR)),
+                reminderMinute = c.getInt(c.getColumnIndexOrThrow(COL_REMINDER_MINUTE)),
             )
         }
     }
@@ -161,13 +175,16 @@ class DiaryDbHelper(context: Context) :
             put(COL_PROFILE_ID, 1)
             if (profile.heightCm == null) putNull(COL_HEIGHT_CM) else put(COL_HEIGHT_CM, profile.heightCm)
             put(COL_WEIGHT_UNIT, profile.unit.name)
+            put(COL_REMINDER_ON, if (profile.reminderEnabled) 1 else 0)
+            put(COL_REMINDER_HOUR, profile.reminderHour)
+            put(COL_REMINDER_MINUTE, profile.reminderMinute)
         }
         writableDatabase.insertWithOnConflict(TABLE_PROFILE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     private companion object {
         const val DB_NAME = "fatloss.db"
-        const val DB_VERSION = 3
+        const val DB_VERSION = 4
         const val TABLE = "daily_log"
         const val COL_DATE = "date"
         const val COL_WEIGHT = "weight_kg"
@@ -182,6 +199,9 @@ class DiaryDbHelper(context: Context) :
         const val COL_PROFILE_ID = "id"
         const val COL_HEIGHT_CM = "height_cm"
         const val COL_WEIGHT_UNIT = "weight_unit"
+        const val COL_REMINDER_ON = "reminder_enabled"
+        const val COL_REMINDER_HOUR = "reminder_hour"
+        const val COL_REMINDER_MINUTE = "reminder_minute"
 
         const val TABLE_GOAL = "goal"
         const val COL_GOAL_ID = "id"

@@ -33,4 +33,14 @@ class ProfileRepository(private val helper: DiaryDbHelper) {
         withContext(Dispatchers.IO) { helper.saveProfile(next) }
         _profile.value = next
     }
+
+    suspend fun setReminder(enabled: Boolean, hour: Int, minute: Int) {
+        val next = _profile.value.copy(
+            reminderEnabled = enabled,
+            reminderHour = hour,
+            reminderMinute = minute,
+        )
+        withContext(Dispatchers.IO) { helper.saveProfile(next) }
+        _profile.value = next
+    }
 }

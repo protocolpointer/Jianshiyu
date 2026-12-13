@@ -98,6 +98,20 @@ class TodayViewModel(
 
     fun toggleSnack() = update { it.copy(snackVisible = !it.snackVisible) }
 
+    /** 清空并收起加餐栏。 */
+    fun clearSnack() = update { it.copy(snack = "", snackVisible = false) }
+
+    /** 删除这一天的记录，清空后重新载入。 */
+    fun deleteDay() {
+        saveJob?.cancel()
+        val date = _state.value.date
+        viewModelScope.launch {
+            repo.delete(date)
+            load(date)
+            _state.value = _state.value.copy(lastSavedAt = null)
+        }
+    }
+
     private fun update(transform: (TodayUiState) -> TodayUiState) {
         _state.value = transform(_state.value)
         scheduleSave()
@@ -113,17 +127,17 @@ class TodayViewModel(
     }
 
     private suspend fun persist(state: TodayUiState) {
-        repo.save(
-            DiaryDay(
-                date = state.date,
-                weightKg = state.weightKg?.let { roundToTenth(it) },
-                breakfast = state.breakfast,
-                lunch = state.lunch,
-                dinner = state.dinner,
-                snack = state.snack,
-                summary = state.summary,
-            )
+        val day = DiaryDay(
+            date = state.date,
+            weightKg = state.weightKg?.let { roundToTenth(it) },
+            breakfast = state.breakfast,
+            lunch = state.lunch,
+            dinner = state.dinner,
+            snack = state.snack,
+            summary = state.summary,
         )
+        // 全空的日期不落库；原本有内容被清空的则删掉，避免留下幽灵空行
+        if (day.hasContent) repo.save(day) else repo.delete(state.date)
         _state.value = _state.value.copy(lastSavedAt = System.currentTimeMillis())
     }
 

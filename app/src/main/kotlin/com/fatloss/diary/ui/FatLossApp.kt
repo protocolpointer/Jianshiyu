@@ -30,6 +30,7 @@ import com.fatloss.diary.ui.goal.GoalViewModel
 import com.fatloss.diary.ui.history.HistoryScreen
 import com.fatloss.diary.ui.history.HistoryViewModel
 import com.fatloss.diary.ui.profile.ProfileViewModel
+import com.fatloss.diary.ui.settings.DataTransferViewModel
 import com.fatloss.diary.ui.settings.SettingsScreen
 import com.fatloss.diary.ui.today.TodayScreen
 import com.fatloss.diary.ui.today.TodayViewModel
@@ -46,7 +47,10 @@ fun FatLossApp(container: AppContainer) {
         GoalViewModel(repository, container.goals, container.profile)
     }
     val profileViewModel: ProfileViewModel = viewModel {
-        ProfileViewModel(repository, container.profile, container.goals)
+        ProfileViewModel(repository, container.profile, container.goals, container.appContext)
+    }
+    val dataTransferViewModel: DataTransferViewModel = viewModel {
+        DataTransferViewModel(repository, container.appContext)
     }
     val progress by goalViewModel.progress.collectAsStateWithLifecycle()
 
@@ -103,6 +107,7 @@ fun FatLossApp(container: AppContainer) {
                 else -> SettingsScreen(
                     goalViewModel = goalViewModel,
                     profileViewModel = profileViewModel,
+                    dataTransferViewModel = dataTransferViewModel,
                 )
             }
         }

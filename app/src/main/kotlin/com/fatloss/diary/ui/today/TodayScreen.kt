@@ -14,7 +14,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +56,7 @@ fun TodayScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(requestDate) {
         if (requestDate != null) {
@@ -112,6 +115,11 @@ fun TodayScreen(
                 value = state.snack,
                 placeholder = "下午茶、夜宵、零食…",
                 onChange = viewModel::setSnack,
+                trailing = {
+                    TextButton(onClick = viewModel::clearSnack) {
+                        Text("删除", color = MaterialTheme.colorScheme.error)
+                    }
+                },
             )
         } else {
             TextButton(onClick = viewModel::toggleSnack) {
@@ -136,6 +144,12 @@ fun TodayScreen(
             modifier = Modifier.fillMaxWidth(),
         )
 
+        TextButton(
+            onClick = { showDeleteDialog = true },
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+            Text("删除这一天的记录", color = MaterialTheme.colorScheme.error)
+        }
         }
 
         // 固定页脚：不随内容滚走，否则等于没有
@@ -151,7 +165,25 @@ fun TodayScreen(
             }
         }
     }
-}
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("删除这一天的记录？") },
+            text = { Text("体重、三餐和总结都会被清空，无法撤销。") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteDay()
+                        showDeleteDialog = false
+                    }
+                ) { Text("删除", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) { Text("取消") }
+            },
+        )
+    }}
 
 private fun buildDateLabel(date: LocalDate): String {
     val base = dateFormatter.format(date)
@@ -244,10 +276,14 @@ private fun MealField(
     value: String,
     placeholder: String,
     minLines: Int = 2,
+    trailing: (@Composable () -> Unit)? = null,
     onChange: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            trailing?.invoke()
+        }
         OutlinedTextField(
             value = value,
             onValueChange = onChange,

@@ -4,4 +4,10 @@ package com.fatloss.diary.domain.model
 data class Profile(
     val heightCm: Double? = null,
     val unit: WeightUnit = WeightUnit.KG,
-)
+    val reminderEnabled: Boolean = false,
+    val reminderHour: Int = 20,
+    val reminderMinute: Int = 30,
+) {
+    val reminderText: String
+        get() = "%02d:%02d".format(reminderHour, reminderMinute)
+}
