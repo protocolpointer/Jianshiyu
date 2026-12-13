@@ -86,10 +86,10 @@ private fun summaryLine(progress: GoalProgress, unit: WeightUnit): String {
     val current = progress.currentWeightKg ?: return "还没有体重记录"
     val lost = progress.lostKg ?: 0.0
     return if (progress.hasGained) {
-        "当前 ${fmt(unit, current)} ${unit.label} · 比起始重了 ${fmt(unit, -lost)} ${unit.label}"
+        "当前 ${fmt(unit, current)} ${unit.label}（最新记录）· 比起始重了 ${fmt(unit, -lost)} ${unit.label}"
     } else {
         val total = progress.totalToLoseKg
-        "当前 ${fmt(unit, current)} ${unit.label} · 已减 ${fmt(unit, lost.coerceAtLeast(0.0))} / ${fmt(unit, total)} ${unit.label}"
+        "当前 ${fmt(unit, current)} ${unit.label}（最新记录）· 已减 ${fmt(unit, lost.coerceAtLeast(0.0))} / ${fmt(unit, total)} ${unit.label}"
     }
 }
 
