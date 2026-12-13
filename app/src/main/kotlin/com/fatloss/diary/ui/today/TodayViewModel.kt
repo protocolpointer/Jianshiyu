@@ -171,6 +171,17 @@ class TodayViewModel(
         it.copy(weightTime = "%02d:%02d".format(hour, minute))
     }
 
+    /** 按分钟步进称重时间；还没填过就从当前时间起算。 */
+    fun stepWeightTime(deltaMinutes: Int) = update { state ->
+        val base = state.weightTime
+            ?.split(":")
+            ?.mapNotNull { it.toIntOrNull() }
+            ?.takeIf { it.size == 2 }
+            ?: java.time.LocalTime.now().let { listOf(it.hour, it.minute) }
+        val next = java.time.LocalTime.of(base[0], base[1]).plusMinutes(deltaMinutes.toLong())
+        state.copy(weightTime = "%02d:%02d".format(next.hour, next.minute))
+    }
+
     /** 再点一次已选中的活动水平就清空。 */
     fun setActivityLevel(level: ActivityLevel) = update {
         it.copy(activityLevel = if (it.activityLevel == level) null else level)

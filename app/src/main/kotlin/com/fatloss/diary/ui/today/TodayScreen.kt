@@ -121,6 +121,7 @@ fun TodayScreen(
             weightTime = state.weightTime,
             onWeightChange = viewModel::setWeightText,
             onStep = viewModel::stepWeight,
+            onStepTime = viewModel::stepWeightTime,
             onPickTime = { showWeightTimePicker = true },
         )
 
@@ -461,6 +462,7 @@ private fun QuoteCard(date: LocalDate) {
 
 private val STEP_LABEL_WIDTH = 76.dp
 private val STEP_BUTTON_WIDTH = 58.dp
+private const val TIME_STEP_MINUTES = 10
 
 @Composable
 private fun WeightCard(
@@ -469,6 +471,7 @@ private fun WeightCard(
     weightTime: String?,
     onWeightChange: (String) -> Unit,
     onStep: (Double) -> Unit,
+    onStepTime: (Int) -> Unit,
     onPickTime: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -504,7 +507,10 @@ private fun WeightCard(
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.width(STEP_LABEL_WIDTH),
                 )
-                Spacer(Modifier.width(STEP_BUTTON_WIDTH))
+                TextButton(
+                    onClick = { onStepTime(-TIME_STEP_MINUTES) },
+                    modifier = Modifier.width(STEP_BUTTON_WIDTH),
+                ) { Text("−") }
                 // 和体重框同款：只读输入框 + 覆盖一层点击区
                 Box(
                     modifier = Modifier
@@ -521,7 +527,10 @@ private fun WeightCard(
                     )
                     Box(modifier = Modifier.matchParentSize().clickable { onPickTime() })
                 }
-                Spacer(Modifier.width(STEP_BUTTON_WIDTH))
+                TextButton(
+                    onClick = { onStepTime(TIME_STEP_MINUTES) },
+                    modifier = Modifier.width(STEP_BUTTON_WIDTH),
+                ) { Text("+") }
             }
         }
     }
