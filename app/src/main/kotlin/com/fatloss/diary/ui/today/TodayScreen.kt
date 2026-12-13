@@ -73,6 +73,7 @@ fun TodayScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showSavedDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(requestDate) {
         if (requestDate != null) {
@@ -166,7 +167,7 @@ fun TodayScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Button(
-                onClick = viewModel::saveNow,
+                onClick = { viewModel.saveNow { showSavedDialog = true } },
                 modifier = Modifier.weight(1f),
             ) {
                 Text("保存")
@@ -193,6 +194,17 @@ fun TodayScreen(
                 )
             }
         }
+    }
+
+    if (showSavedDialog) {
+        AlertDialog(
+            onDismissRequest = { showSavedDialog = false },
+            title = { Text("保存成功") },
+            text = { Text("这一天的体重、三餐和总结都已经存好了。") },
+            confirmButton = {
+                TextButton(onClick = { showSavedDialog = false }) { Text("好") }
+            },
+        )
     }
 
     if (showDatePicker) {

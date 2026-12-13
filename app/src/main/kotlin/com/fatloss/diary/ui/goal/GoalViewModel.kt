@@ -115,7 +115,7 @@ class GoalViewModel(
         _draft.value = _draft.value.copy(targetDate = date, error = null)
     }
 
-    fun save() {
+    fun save(onSaved: () -> Unit = {}) {
         val draft = _draft.value
         val unit = profiles.profile.value.unit
         val start = draft.startWeightText.toDoubleOrNull()?.let { unit.toKg(it) }
@@ -138,15 +138,19 @@ class GoalViewModel(
         }
 
         viewModelScope.launch {
+            // 已有目标时保留原来的起始日期：否则每保存一次，
+            // 时间进度条就会归零，看起来像刚重新开始。
+            val existing = goals.goal.value
             goals.save(
                 Goal(
                     startWeightKg = unit.roundForStorage(start!!),
                     goalWeightKg = unit.roundForStorage(goalWeight!!),
-                    startDate = LocalDate.now(),
+                    startDate = existing?.startDate ?: LocalDate.now(),
                     targetDate = targetDate!!,
                 )
             )
             _draft.value = _draft.value.copy(error = null)
+            onSaved()
         }
     }
 

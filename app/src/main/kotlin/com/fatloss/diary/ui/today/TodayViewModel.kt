@@ -107,10 +107,13 @@ class TodayViewModel(
 
     fun toggleSnack() = update { it.copy(snackVisible = !it.snackVisible) }
 
-    /** 手动保存：取消防抖，立刻落库。 */
-    fun saveNow() {
+    /** 手动保存：取消防抖，立刻落库；写完之后回调，界面据此弹提示。 */
+    fun saveNow(onSaved: () -> Unit = {}) {
         saveJob?.cancel()
-        viewModelScope.launch { persist(_state.value) }
+        viewModelScope.launch {
+            persist(_state.value)
+            onSaved()
+        }
     }
 
     /** 清空并收起加餐栏。 */

@@ -73,6 +73,7 @@ fun SettingsScreen(
 
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
+    var showGoalSavedDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -270,7 +271,7 @@ fun SettingsScreen(
                     )
                 }
 
-                Button(onClick = goalViewModel::save, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { goalViewModel.save { showGoalSavedDialog = true } }, modifier = Modifier.fillMaxWidth()) {
                     Text("保存目标")
                 }
             }
@@ -286,6 +287,17 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+
+    if (showGoalSavedDialog) {
+        AlertDialog(
+            onDismissRequest = { showGoalSavedDialog = false },
+            title = { Text("保存成功") },
+            text = { Text("目标已经更新，进度条会按新目标重新计算。") },
+            confirmButton = {
+                TextButton(onClick = { showGoalSavedDialog = false }) { Text("好") }
+            },
+        )
     }
 
     if (showDatePicker) {
