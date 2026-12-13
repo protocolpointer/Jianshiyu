@@ -81,6 +81,19 @@ class RealTableRegressionTest {
     }
 
     @Test
+    fun `meal columns stay empty when the sheet has no meal columns`() {
+        // 这批表只有 日期/时间/体重/备注。曾经因为位置兜底，
+        // 体重被写进早餐、备注被写进午餐。这条防止再犯。
+        expected.keys.forEach { file ->
+            parse(file).days.forEach { day ->
+                assertTrue("$file ${day.date} 早餐不该有值：${day.breakfast}", day.breakfast.isEmpty())
+                assertTrue("$file ${day.date} 午餐不该有值：${day.lunch}", day.lunch.isEmpty())
+                assertTrue("$file ${day.date} 晚餐不该有值：${day.dinner}", day.dinner.isEmpty())
+            }
+        }
+    }
+
+    @Test
     fun `rows with no weight and no note are skipped`() {
         val october = parse("2026-10.xlsx")
         // 10 月只有 4 天真的记了东西，其余只有日期

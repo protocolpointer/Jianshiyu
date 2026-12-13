@@ -59,23 +59,23 @@ object TableImport {
             val row = rows[i]
             if (row.all { it.isBlank() }) continue
 
-            val date = pick(row, columns?.date ?: 0)?.let { parseDate(it, yearHint) }
+            val date = pick(row, columnIndex(columns, Pick.DATE))?.let { parseDate(it, yearHint) }
             if (date == null) {
                 skipped++
                 continue
             }
 
-            val weightRaw = pick(row, columns?.weight ?: 1)
+            val weightRaw = pick(row, columnIndex(columns, Pick.WEIGHT))
             val weight = weightRaw?.let { parseWeight(it, unit) }
 
             val day = DiaryDay(
                 date = date,
                 weightKg = weight,
-                breakfast = pick(row, columns?.breakfast ?: 2).orEmpty(),
-                lunch = pick(row, columns?.lunch ?: 3).orEmpty(),
-                dinner = pick(row, columns?.dinner ?: 4).orEmpty(),
-                snack = pick(row, columns?.snack ?: -1).orEmpty(),
-                summary = pick(row, columns?.summary ?: -1).orEmpty(),
+                breakfast = pick(row, columnIndex(columns, Pick.BREAKFAST)).orEmpty(),
+                lunch = pick(row, columnIndex(columns, Pick.LUNCH)).orEmpty(),
+                dinner = pick(row, columnIndex(columns, Pick.DINNER)).orEmpty(),
+                snack = pick(row, columnIndex(columns, Pick.SNACK)).orEmpty(),
+                summary = pick(row, columnIndex(columns, Pick.SUMMARY)).orEmpty(),
             )
             // 只填了日期、其余全空的行没有意义，不落库
             if (day.hasContent) days += day else skipped++
@@ -158,13 +158,38 @@ object TableImport {
             }
         }
 
-        if (date < 0) date = 0
-        if (weight < 0) weight = 1
-        if (breakfast < 0) breakfast = 2
-        if (lunch < 0) lunch = 3
-        if (dinner < 0) dinner = 4
-
+        // 注意：认出了表头就不能再按位置兜底。
+        // 否则表格里没有三餐列时，第 2/3 列（体重、备注）会被当成早餐和午餐。
         return Columns(date, weight, breakfast, lunch, dinner, snack, summary, unit, matched)
+    }
+
+    private enum class Pick { DATE, WEIGHT, BREAKFAST, LUNCH, DINNER, SNACK, SUMMARY }
+
+    /**
+     * 认出表头时只用表头给的列（缺失即 -1，写空）；
+     * 没认出表头时才按位置约定兜底。
+     */
+    private fun columnIndex(columns: Columns?, pick: Pick): Int {
+        if (columns != null) {
+            return when (pick) {
+                Pick.DATE -> columns.date
+                Pick.WEIGHT -> columns.weight
+                Pick.BREAKFAST -> columns.breakfast
+                Pick.LUNCH -> columns.lunch
+                Pick.DINNER -> columns.dinner
+                Pick.SNACK -> columns.snack
+                Pick.SUMMARY -> columns.summary
+            }
+        }
+        return when (pick) {
+            Pick.DATE -> 0
+            Pick.WEIGHT -> 1
+            Pick.BREAKFAST -> 2
+            Pick.LUNCH -> 3
+            Pick.DINNER -> 4
+            Pick.SNACK -> -1
+            Pick.SUMMARY -> -1
+        }
     }
 
     private fun normalize(value: String): String =
