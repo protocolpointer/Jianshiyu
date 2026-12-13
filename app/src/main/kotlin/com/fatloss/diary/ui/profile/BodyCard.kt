@@ -20,6 +20,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -151,22 +152,6 @@ fun BodyCard(
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
 
-            state.bmrKcal?.let { bmr ->
-                Text(
-                    text = "基础代谢参考 ≈ $bmr 大卡/天",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "按 Mifflin-St Jeor 公式、当前体重估算，不含活动消耗，误差约 ±10%",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } ?: Text(
-                text = "填好身高、性别、年龄后显示基础代谢参考值",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
@@ -188,21 +173,32 @@ fun BodyCard(
                 )
             }
 
-            state.tdeeKcal?.let { tdee ->
-                Text(
-                    text = "每日总消耗参考 ≈ $tdee 大卡/天",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+            // 两个关键数字放大展示，一眼能看到
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                EnergyStat(
+                    label = "基础代谢",
+                    value = state.bmrKcal,
+                    modifier = Modifier.weight(1f),
                 )
-                state.cutTargetKcal?.let { target ->
-                    Text(
-                        text = "减脂建议摄入 ≈ $target 大卡/天（每天留 ${Energy.DEFAULT_DEFICIT} 大卡缺口）",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } ?: Text(
-                text = "选一个活动水平，就能算出每天大概消耗多少",
+                EnergyStat(
+                    label = "每日总消耗",
+                    value = state.tdeeKcal,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Text(
+                text = when {
+                    state.bmrKcal == null -> "填好身高、性别、年龄后显示基础代谢"
+                    state.tdeeKcal == null -> "按 Mifflin-St Jeor 估算，选活动水平后算出总消耗"
+                    state.cutTargetKcal != null ->
+                        "Mifflin-St Jeor 估算，误差约 ±10%；减脂建议摄入 ≈ " +
+                            "${state.cutTargetKcal} 大卡/天（缺口 ${Energy.DEFAULT_DEFICIT}）"
+                    else -> "Mifflin-St Jeor 估算，误差约 ±10%"
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -252,6 +248,41 @@ private fun BmiScale(active: BmiCategory) {
                     )
                     .background(color = if (category == active) color else color.copy(alpha = 0.22f)),
             )
+        }
+    }
+}
+/** 身体数据里的关键数字块：标签 + 大号数值。 */
+@Composable
+private fun EnergyStat(label: String, value: Int?, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(12.dp),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = value?.toString() ?: "—",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (value != null) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+                Text(
+                    text = " 大卡/天",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
         }
     }
 }
