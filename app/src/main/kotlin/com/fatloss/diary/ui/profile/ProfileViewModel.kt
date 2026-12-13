@@ -27,6 +27,8 @@ data class ProfileUiState(
     val heightText: String = "",
     val unit: WeightUnit = WeightUnit.KG,
     val currentWeightKg: Double? = null,
+    /** 上面那个体重是哪一天的，用来标明「每日总消耗」是按哪天算的。 */
+    val currentWeightDate: java.time.LocalDate? = null,
     val bmi: BmiResult? = null,
     val goalBmi: BmiResult? = null,
     val heightError: String? = null,
@@ -71,14 +73,15 @@ class ProfileViewModel(
         goals.goal,
         drafts,
     ) { profile, days, goal, draft ->
-        val current = days.values
+        val latest = days.values
             .filter { it.weightKg != null }
             .maxByOrNull { it.date }
-            ?.weightKg
+        val current = latest?.weightKg
         ProfileUiState(
             heightText = draft.height ?: profile.heightCm?.let { "%.0f".format(it) } ?: "",
             unit = profile.unit,
             currentWeightKg = current,
+            currentWeightDate = latest?.date,
             bmi = Bmi.of(current, profile.heightCm),
             goalBmi = Bmi.of(goal?.goalWeightKg, profile.heightCm),
             heightError = draft.heightError,

@@ -51,6 +51,14 @@ fun HistoryScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { StatsCard(state) }
+        item {
+            Text(
+                text = "每天的消耗按当天体重估算，活动水平用「我的」里的当前设置",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
         items(state.items, key = { it.day.date.toEpochDay() }) { item ->
             DayRow(
                 item = item,

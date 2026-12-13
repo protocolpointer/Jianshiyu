@@ -190,18 +190,27 @@ fun BodyCard(
                 )
             }
 
-            Text(
-                text = when {
-                    state.bmrKcal == null -> "填好身高、性别、年龄后显示基础代谢"
-                    state.tdeeKcal == null -> "按 Mifflin-St Jeor 估算，选活动水平后算出总消耗"
-                    state.cutTargetKcal != null ->
-                        "Mifflin-St Jeor 估算，误差约 ±10%；减脂建议摄入 ≈ " +
-                            "${state.cutTargetKcal} 大卡/天（缺口 ${Energy.DEFAULT_DEFICIT}）"
-                    else -> "Mifflin-St Jeor 估算，误差约 ±10%"
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (state.bmrKcal != null) {
+                // 明确写出这两个数字是按哪一天的体重算的
+                Text(
+                    text = "按最新体重（${weightBasis(state)}）估算 · Mifflin-St Jeor，误差约 ±10%",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                state.cutTargetKcal?.let { target ->
+                    Text(
+                        text = "减脂建议摄入 ≈ $target 大卡/天（缺口 ${Energy.DEFAULT_DEFICIT}）",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Text(
+                    text = "填好身高、性别、年龄后显示基础代谢",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
             if (state.bmi != null) {
                 BmiScale(active = state.bmi.category)
@@ -285,4 +294,13 @@ private fun EnergyStat(label: String, value: Int?, modifier: Modifier = Modifier
             }
         }
     }
+}
+private val monthDayFormatter = java.time.format.DateTimeFormatter.ofPattern("M月d日")
+
+/** 「12月13日 163.0 斤」；没有体重记录时给个明确说法。 */
+private fun weightBasis(state: ProfileUiState): String {
+    val weight = state.currentWeightKg ?: return "还没有体重记录"
+    val text = "${state.unit.format(weight)} ${state.unit.label}"
+    val date = state.currentWeightDate ?: return text
+    return "${monthDayFormatter.format(date)} $text"
 }
