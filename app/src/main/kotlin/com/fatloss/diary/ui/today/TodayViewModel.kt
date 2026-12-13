@@ -8,6 +8,7 @@ import com.fatloss.diary.domain.model.ActivityLevel
 import com.fatloss.diary.domain.model.Bmr
 import com.fatloss.diary.domain.model.Energy
 import com.fatloss.diary.data.PhotoStore
+import com.fatloss.diary.data.VisionRepository
 import com.fatloss.diary.domain.model.MealSlot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,6 +47,13 @@ data class TodayUiState(
     val lunchPhoto: String? = null,
     val dinnerPhoto: String? = null,
     val snackPhoto: String? = null,
+    /** 正在识别照片热量。 */
+    val analyzing: Boolean = false,
+    /** 识别结果，非空时界面弹结果框。 */
+    val analysis: com.fatloss.diary.domain.model.FoodAnalysis? = null,
+    val analysisError: String? = null,
+    /** 结果属于哪一餐；不为空就表示结果框开着。 */
+    val analysisSlot: MealSlot? = null,
     /** 当天的基础代谢与总消耗，跟着体重和活动水平实时算。 */
     val bmrKcal: Int? = null,
     val tdeeKcal: Int? = null,
@@ -87,6 +95,7 @@ class TodayViewModel(
     private val repo: DiaryRepository,
     private val profiles: ProfileRepository,
     private val photos: PhotoStore,
+    private val vision: VisionRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TodayUiState(date = LocalDate.now()))
@@ -213,6 +222,57 @@ class TodayViewModel(
     }
 
     fun photoFile(name: String?): java.io.File? = photos.fileOf(name)
+
+    /** 把这张照片交给豆包识别。需要先配置 API Key。 */
+    fun analyzePhoto(slot: MealSlot) {
+        val name = photoOf(_state.value, slot) ?: return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(
+                analyzing = true,
+                analysis = null,
+                analysisError = null,
+                analysisSlot = slot,
+            )
+            val bytes = withContext(Dispatchers.IO) { photos.fileOf(name)?.readBytes() }
+            val result = if (bytes == null) {
+                Result.failure(IllegalStateException("照片文件不见了"))
+            } else {
+                vision.analyze(bytes)
+            }
+            _state.value = _state.value.copy(
+                analyzing = false,
+                analysis = result.getOrNull(),
+                analysisError = result.exceptionOrNull()?.message,
+            )
+        }
+    }
+
+    /** 把识别出的总热量填进对应餐次的输入框。 */
+    fun applyAnalysisKcal() {
+        val state = _state.value
+        val slot = state.analysisSlot ?: return
+        val kcal = state.analysis?.totalKcal ?: return
+        val text = kcal.toString()
+        _state.value = state.copy(
+            breakfastKcalText = if (slot == MealSlot.BREAKFAST) text else state.breakfastKcalText,
+            lunchKcalText = if (slot == MealSlot.LUNCH) text else state.lunchKcalText,
+            dinnerKcalText = if (slot == MealSlot.DINNER) text else state.dinnerKcalText,
+            snackKcalText = if (slot == MealSlot.SNACK) text else state.snackKcalText,
+            analysis = null,
+            analysisError = null,
+            analysisSlot = null,
+        ).copy(dirty = true)
+        _state.value = withEnergy(_state.value)
+    }
+
+    fun dismissAnalysis() {
+        _state.value = _state.value.copy(
+            analyzing = false,
+            analysis = null,
+            analysisError = null,
+            analysisSlot = null,
+        )
+    }
 
     /** 相机要先有一个可写的目标文件。 */
     fun newCameraTempFile(): java.io.File = photos.newCameraTempFile()
@@ -364,6 +424,10 @@ class TodayViewModel(
             // 当天没设过就沿用之前最近一次的选择
             // 优先级：当天设过 > 之前最近一次 > 档案里的默认值
             weightTime = day.weightTime,
+            analyzing = false,
+            analysis = null,
+            analysisError = null,
+            analysisSlot = null,
             // 文件可能已被删（换机恢复、手动清理），指向空文件的记录不算数
             breakfastPhoto = day.breakfastPhoto?.takeIf { photos.exists(it) },
             lunchPhoto = day.lunchPhoto?.takeIf { photos.exists(it) },

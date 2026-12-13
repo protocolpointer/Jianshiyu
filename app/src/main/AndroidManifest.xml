@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 拍照识别热量需要访问火山方舟接口；不开启识别功能时不会联网 -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- 拍照走系统相机，需要能看到相机应用 -->
     <queries>

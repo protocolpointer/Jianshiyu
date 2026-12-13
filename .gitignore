@@ -21,3 +21,7 @@ docs/screens/latest.png
 docs/design/*.db
 app/src/test/resources/real/
 build-androidtest.log
+
+# JVM 崩溃日志
+hs_err_pid*.log
+replay_pid*.log

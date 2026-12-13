@@ -82,6 +82,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import com.fatloss.diary.domain.model.MealSlot
 import androidx.compose.ui.window.Dialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fatloss.diary.domain.model.GoalProgress
@@ -215,6 +217,7 @@ fun TodayScreen(
             onPick = { pickPhoto(MealSlot.BREAKFAST) },
             onOpenPhoto = { openPhoto(MealSlot.BREAKFAST, state.breakfastPhoto) },
             photoFileOf = viewModel::photoFile,
+            onAnalyze = { viewModel.analyzePhoto(MealSlot.BREAKFAST) },
             onSharePhoto = { sharePhotoToDoubao(context, viewModel.photoFile(state.breakfastPhoto), "早餐") },
         )
         MealField(
@@ -229,6 +232,7 @@ fun TodayScreen(
             onPick = { pickPhoto(MealSlot.LUNCH) },
             onOpenPhoto = { openPhoto(MealSlot.LUNCH, state.lunchPhoto) },
             photoFileOf = viewModel::photoFile,
+            onAnalyze = { viewModel.analyzePhoto(MealSlot.LUNCH) },
             onSharePhoto = { sharePhotoToDoubao(context, viewModel.photoFile(state.lunchPhoto), "午餐") },
         )
         MealField(
@@ -243,6 +247,7 @@ fun TodayScreen(
             onPick = { pickPhoto(MealSlot.DINNER) },
             onOpenPhoto = { openPhoto(MealSlot.DINNER, state.dinnerPhoto) },
             photoFileOf = viewModel::photoFile,
+            onAnalyze = { viewModel.analyzePhoto(MealSlot.DINNER) },
             onSharePhoto = { sharePhotoToDoubao(context, viewModel.photoFile(state.dinnerPhoto), "晚餐") },
         )
 
@@ -259,7 +264,8 @@ fun TodayScreen(
                 onPick = { pickPhoto(MealSlot.SNACK) },
                 onOpenPhoto = { openPhoto(MealSlot.SNACK, state.snackPhoto) },
                 photoFileOf = viewModel::photoFile,
-                onSharePhoto = { sharePhotoToDoubao(context, viewModel.photoFile(state.snackPhoto), "加餐") },
+                onAnalyze = { viewModel.analyzePhoto(MealSlot.SNACK) },
+            onSharePhoto = { sharePhotoToDoubao(context, viewModel.photoFile(state.snackPhoto), "加餐") },
                 trailing = {
                     TextButton(onClick = viewModel::clearSnack) {
                         Text("删除", color = MaterialTheme.colorScheme.error)
@@ -443,6 +449,109 @@ fun TodayScreen(
             },
         ) {
             DatePicker(state = pickerState)
+        }
+    }
+
+    // 识别结果：加载中 / 失败 / 成功三种形态共用同一个弹窗
+    state.analysisSlot?.let { slot ->
+        Dialog(onDismissRequest = { viewModel.dismissAnalysis() }) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "「${slot.label}」热量估算",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+
+                    when {
+                        state.analyzing -> Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("正在识别…", style = MaterialTheme.typography.bodyMedium)
+                        }
+
+                        state.analysisError != null -> {
+                            Text(
+                                text = state.analysisError.orEmpty(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            Text(
+                                text = "API Key 在「我的 → 拍照识别」里设置",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        state.analysis != null -> {
+                            val analysis = state.analysis!!
+                            if (analysis.isEmpty) {
+                                Text("图里没看出食物", style = MaterialTheme.typography.bodyMedium)
+                            } else {
+                                analysis.foods.forEach { food ->
+                                    Row(modifier = Modifier.fillMaxWidth()) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(food.name, style = MaterialTheme.typography.bodyMedium)
+                                            if (food.portion.isNotBlank()) {
+                                                Text(
+                                                    text = food.portion,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = "${food.kcal} 大卡",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
+                                }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = "合计",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = "${analysis.totalKcal} 大卡",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                            if (analysis.note.isNotBlank()) {
+                                Text(
+                                    text = analysis.note,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        state.analysis?.let { analysis ->
+                            if (!analysis.isEmpty && analysis.totalKcal > 0) {
+                                TextButton(onClick = { viewModel.applyAnalysisKcal() }) {
+                                    Text("填入 ${analysis.totalKcal} 大卡")
+                                }
+                            }
+                        }
+                        if (state.analysisError != null) {
+                            TextButton(onClick = { viewModel.analyzePhoto(slot) }) { Text("重试") }
+                        }
+                        TextButton(onClick = { viewModel.dismissAnalysis() }) { Text("关闭") }
+                    }
+                }
+            }
         }
     }
 
@@ -710,6 +819,7 @@ private fun MealField(
     onOpenPhoto: () -> Unit = {},
     photoFileOf: (String) -> java.io.File? = { null },
     onSharePhoto: () -> Unit = {},
+    onAnalyze: () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -745,6 +855,7 @@ private fun MealField(
                 onPick = onPick,
                 onOpenPhoto = onOpenPhoto,
                 onSharePhoto = onSharePhoto,
+                onAnalyze = onAnalyze,
             )
         }
     }
@@ -764,6 +875,7 @@ private fun MealPhotoRow(
     onPick: () -> Unit,
     onOpenPhoto: () -> Unit,
     onSharePhoto: () -> Unit,
+    onAnalyze: () -> Unit,
 ) {
     val thumbnail by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, photoName) {
         value = withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -801,8 +913,11 @@ private fun MealPhotoRow(
                 )
                 Spacer(Modifier.width(10.dp))
             }
+            TextButton(onClick = onAnalyze, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text("识别热量", style = MaterialTheme.typography.labelLarge)
+            }
             TextButton(onClick = onSharePhoto, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                Text("分享给豆包", style = MaterialTheme.typography.labelLarge)
+                Text("分享", style = MaterialTheme.typography.labelLarge)
             }
             TextButton(onClick = onOpenPhoto, contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Text("查看", style = MaterialTheme.typography.labelLarge)

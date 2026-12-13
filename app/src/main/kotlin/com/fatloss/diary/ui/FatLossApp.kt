@@ -32,6 +32,7 @@ import com.fatloss.diary.ui.history.HistoryViewModel
 import com.fatloss.diary.ui.profile.ProfileViewModel
 import com.fatloss.diary.ui.settings.DataTransferViewModel
 import com.fatloss.diary.ui.settings.SettingsScreen
+import com.fatloss.diary.ui.settings.VisionViewModel
 import com.fatloss.diary.ui.today.TodayScreen
 import com.fatloss.diary.ui.today.TodayViewModel
 import java.time.LocalDate
@@ -49,6 +50,7 @@ fun FatLossApp(container: AppContainer) {
     val profileViewModel: ProfileViewModel = viewModel {
         ProfileViewModel(repository, container.profile, container.goals, container.appContext)
     }
+    val visionViewModel: VisionViewModel = viewModel { VisionViewModel(container.vision) }
     val dataTransferViewModel: DataTransferViewModel = viewModel {
         DataTransferViewModel(repository, container.profile, container.appContext)
     }
@@ -90,7 +92,7 @@ fun FatLossApp(container: AppContainer) {
         Box(modifier = Modifier.padding(innerPadding)) {
             when (tab) {
                 0 -> TodayScreen(
-                    viewModel = viewModel { TodayViewModel(repository, container.profile, container.photos) },
+                    viewModel = viewModel { TodayViewModel(repository, container.profile, container.photos, container.vision) },
                     requestDate = pendingDate,
                     onRequestConsumed = { pendingDate = null },
                     progress = progress,
@@ -105,6 +107,7 @@ fun FatLossApp(container: AppContainer) {
                 )
 
                 else -> SettingsScreen(
+                    visionViewModel = visionViewModel,
                     goalViewModel = goalViewModel,
                     profileViewModel = profileViewModel,
                     dataTransferViewModel = dataTransferViewModel,

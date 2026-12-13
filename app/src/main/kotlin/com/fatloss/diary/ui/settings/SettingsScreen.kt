@@ -59,6 +59,7 @@ private val dayFormatter = DateTimeFormatter.ofPattern("yyyy年M月d日", Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    visionViewModel: VisionViewModel,
     goalViewModel: GoalViewModel,
     profileViewModel: ProfileViewModel,
     dataTransferViewModel: DataTransferViewModel,
@@ -167,6 +168,9 @@ fun SettingsScreen(
                 }
             }
         }
+
+        // ---------- 拍照识别 ----------
+        VisionCard(visionViewModel)
 
         // ---------- 导出 / 导入 ----------
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -362,4 +366,79 @@ private fun canPostNotifications(context: android.content.Context): Boolean {
         context,
         Manifest.permission.POST_NOTIFICATIONS,
     ) == PackageManager.PERMISSION_GRANTED
+}
+/** 拍照识别热量：填 API Key 才能用，明确告知照片会上传。 */
+@Composable
+private fun VisionCard(viewModel: VisionViewModel) {
+    val savedKey by viewModel.key.collectAsStateWithLifecycle()
+    var draft by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf(false) }
+    var showKey by remember { mutableStateOf(false) }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("拍照识别热量", style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = "用豆包视觉模型看照片，估算这餐多少大卡。启用后照片会发到火山方舟服务器，" +
+                    "不填 Key 就完全不会联网。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            if (savedKey.isBlank() || editing) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.trim() },
+                    label = { Text("火山方舟 API Key") },
+                    singleLine = true,
+                    visualTransformation = if (showKey) {
+                        androidx.compose.ui.text.input.VisualTransformation.None
+                    } else {
+                        androidx.compose.ui.text.input.PasswordVisualTransformation()
+                    },
+                    trailingIcon = {
+                        TextButton(onClick = { showKey = !showKey }) {
+                            Text(if (showKey) "隐藏" else "显示", style = MaterialTheme.typography.labelSmall)
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            viewModel.save(draft)
+                            draft = ""
+                            editing = false
+                        },
+                        enabled = draft.isNotBlank(),
+                    ) { Text("保存") }
+                    if (savedKey.isNotBlank()) {
+                        TextButton(onClick = { editing = false; draft = "" }) { Text("取消") }
+                    }
+                }
+            } else {
+                Text(
+                    text = "已配置（${savedKey.take(6)}…${savedKey.takeLast(4)}）",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { editing = true }) { Text("更换") }
+                    TextButton(onClick = { viewModel.clear() }) {
+                        Text("清除", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+
+            Text(
+                text = "在火山方舟控制台创建 API Key 后粘贴到这里；模型用 doubao-seed-2-1-pro-260915。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
