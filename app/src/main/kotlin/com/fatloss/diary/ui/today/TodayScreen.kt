@@ -371,6 +371,18 @@ private fun MealField(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            // 快到上限时才显示计数，平时不打扰
+            if (value.length >= 400) {
+                Text(
+                    text = "${value.length}/${TodayViewModel.MAX_TEXT_LENGTH}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (value.length >= TodayViewModel.MAX_TEXT_LENGTH) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
             trailing?.invoke()
         }
         OutlinedTextField(

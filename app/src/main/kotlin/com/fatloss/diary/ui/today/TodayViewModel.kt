@@ -99,11 +99,11 @@ class TodayViewModel(
         update { it.copy(weightText = formatInUnit(unit, nextKg)) }
     }
 
-    fun setBreakfast(text: String) = update { it.copy(breakfast = text) }
-    fun setLunch(text: String) = update { it.copy(lunch = text) }
-    fun setDinner(text: String) = update { it.copy(dinner = text) }
-    fun setSnack(text: String) = update { it.copy(snack = text) }
-    fun setSummary(text: String) = update { it.copy(summary = text) }
+    fun setBreakfast(text: String) = update { it.copy(breakfast = clamp(text)) }
+    fun setLunch(text: String) = update { it.copy(lunch = clamp(text)) }
+    fun setDinner(text: String) = update { it.copy(dinner = clamp(text)) }
+    fun setSnack(text: String) = update { it.copy(snack = clamp(text)) }
+    fun setSummary(text: String) = update { it.copy(summary = clamp(text)) }
 
     fun toggleSnack() = update { it.copy(snackVisible = !it.snackVisible) }
 
@@ -145,11 +145,11 @@ class TodayViewModel(
         val day = DiaryDay(
             date = state.date,
             weightKg = state.weightKg?.let { state.unit.roundForStorage(it) },
-            breakfast = state.breakfast,
-            lunch = state.lunch,
-            dinner = state.dinner,
-            snack = state.snack,
-            summary = state.summary,
+            breakfast = clamp(state.breakfast),
+            lunch = clamp(state.lunch),
+            dinner = clamp(state.dinner),
+            snack = clamp(state.snack),
+            summary = clamp(state.summary),
         )
         // 全空的日期不落库；原本有内容被清空的则删掉，避免留下幽灵空行
         if (day.hasContent) repo.save(day) else repo.delete(state.date)
@@ -185,4 +185,12 @@ class TodayViewModel(
 
 
     private fun formatInUnit(unit: WeightUnit, kg: Double): String = "%.1f".format(unit.fromKg(kg))
+
+    /** 单个文本字段的字数上限，超出直接截断（粘贴一长串时尤其需要）。 */
+    companion object {
+        const val MAX_TEXT_LENGTH = 512
+    }
+
+    private fun clamp(text: String): String =
+        if (text.length <= MAX_TEXT_LENGTH) text else text.take(MAX_TEXT_LENGTH)
 }
