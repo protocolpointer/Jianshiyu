@@ -36,6 +36,8 @@ class DiaryDbHelper(context: Context) :
         if (oldVersion < 5) addKcalAndBodyColumns(db, oldVersion)
         // v6 增加活动水平
         if (oldVersion < 6) addActivityColumn(db, oldVersion)
+        // v7 活动水平改为按天存
+        if (oldVersion < 7) db.execSQL("ALTER TABLE $TABLE ADD COLUMN $COL_DAY_ACTIVITY TEXT")
     }
 
     private fun createDailyLog(db: SQLiteDatabase) {
@@ -53,7 +55,8 @@ class DiaryDbHelper(context: Context) :
                 $COL_BREAKFAST_KCAL INTEGER,
                 $COL_LUNCH_KCAL     INTEGER,
                 $COL_DINNER_KCAL    INTEGER,
-                $COL_SNACK_KCAL     INTEGER
+                $COL_SNACK_KCAL     INTEGER,
+                $COL_DAY_ACTIVITY   TEXT
             )
             """.trimIndent()
         )
@@ -132,6 +135,7 @@ class DiaryDbHelper(context: Context) :
             val iLk = c.getColumnIndexOrThrow(COL_LUNCH_KCAL)
             val iDk = c.getColumnIndexOrThrow(COL_DINNER_KCAL)
             val iSk = c.getColumnIndexOrThrow(COL_SNACK_KCAL)
+            val iAct = c.getColumnIndexOrThrow(COL_DAY_ACTIVITY)
             while (c.moveToNext()) {
                 result += DiaryDay(
                     date = LocalDate.parse(c.getString(iDate)),
@@ -146,6 +150,9 @@ class DiaryDbHelper(context: Context) :
                     lunchKcal = if (c.isNull(iLk)) null else c.getInt(iLk),
                     dinnerKcal = if (c.isNull(iDk)) null else c.getInt(iDk),
                     snackKcal = if (c.isNull(iSk)) null else c.getInt(iSk),
+                    activityLevel = ActivityLevel.fromName(
+                        if (c.isNull(iAct)) null else c.getString(iAct),
+                    ),
                 )
             }
         }
@@ -166,6 +173,8 @@ class DiaryDbHelper(context: Context) :
             if (day.lunchKcal == null) putNull(COL_LUNCH_KCAL) else put(COL_LUNCH_KCAL, day.lunchKcal)
             if (day.dinnerKcal == null) putNull(COL_DINNER_KCAL) else put(COL_DINNER_KCAL, day.dinnerKcal)
             if (day.snackKcal == null) putNull(COL_SNACK_KCAL) else put(COL_SNACK_KCAL, day.snackKcal)
+            if (day.activityLevel == null) putNull(COL_DAY_ACTIVITY)
+            else put(COL_DAY_ACTIVITY, day.activityLevel.name)
         }
         writableDatabase.insertWithOnConflict(TABLE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -239,7 +248,7 @@ class DiaryDbHelper(context: Context) :
 
     private companion object {
         const val DB_NAME = "fatloss.db"
-        const val DB_VERSION = 6
+        const val DB_VERSION = 7
         const val TABLE = "daily_log"
         const val COL_DATE = "date"
         const val COL_WEIGHT = "weight_kg"
@@ -264,6 +273,7 @@ class DiaryDbHelper(context: Context) :
         const val COL_LUNCH_KCAL = "lunch_kcal"
         const val COL_DINNER_KCAL = "dinner_kcal"
         const val COL_SNACK_KCAL = "snack_kcal"
+        const val COL_DAY_ACTIVITY = "activity_level"
 
         const val TABLE_GOAL = "goal"
         const val COL_GOAL_ID = "id"

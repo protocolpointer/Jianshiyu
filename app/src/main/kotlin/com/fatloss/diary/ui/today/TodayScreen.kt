@@ -3,6 +3,10 @@ package com.fatloss.diary.ui.today
 import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import com.fatloss.diary.domain.model.ActivityLevel
+import com.fatloss.diary.domain.model.Energy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +39,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -111,6 +116,14 @@ fun TodayScreen(
             unitLabel = state.unit.label,
             onWeightChange = viewModel::setWeightText,
             onStep = viewModel::stepWeight,
+        )
+
+        EnergyCard(
+            activityLevel = state.activityLevel,
+            onActivityChange = viewModel::setActivityLevel,
+            tdeeKcal = state.tdeeKcal,
+            cutTargetKcal = state.cutTargetKcal,
+            hasWeight = state.weightKg != null,
         )
 
         MealField(
@@ -534,5 +547,85 @@ private fun KcalInput(value: String, onChange: (String) -> Unit) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+/**
+ * 这一天的活动水平与能量账。
+ *
+ * 活动水平存在「这一天」上：改今天的不会动以前的记录，
+ * 新的一天会沿用上一次的选择。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EnergyCard(
+    activityLevel: ActivityLevel?,
+    onActivityChange: (ActivityLevel) -> Unit,
+    tdeeKcal: Int?,
+    cutTargetKcal: Int?,
+    hasWeight: Boolean,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("活动水平", style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActivityLevel.entries.forEach { level ->
+                    FilterChip(
+                        selected = activityLevel == level,
+                        onClick = { onActivityChange(level) },
+                        label = { Text(level.label, style = MaterialTheme.typography.labelLarge) },
+                    )
+                }
+            }
+
+            activityLevel?.let {
+                Text(
+                    text = it.description,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            when {
+                tdeeKcal != null -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "今日总消耗",
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "$tdeeKcal 大卡",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    cutTargetKcal?.let {
+                        Text(
+                            text = "减脂建议摄入 ≈ $it 大卡/天（缺口 ${Energy.DEFAULT_DEFICIT}）",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                !hasWeight -> Text(
+                    text = "先在上面记个体重，才能算出今天大概消耗多少",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                else -> Text(
+                    text = "选一个活动水平，就能算出今天大概消耗多少",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }

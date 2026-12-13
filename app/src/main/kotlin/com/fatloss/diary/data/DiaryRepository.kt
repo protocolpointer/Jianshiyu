@@ -1,6 +1,7 @@
 package com.fatloss.diary.data
 
 import com.fatloss.diary.data.db.DiaryDbHelper
+import com.fatloss.diary.domain.model.ActivityLevel
 import com.fatloss.diary.domain.model.DiaryDay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,4 +55,15 @@ class DiaryRepository(private val helper: DiaryDbHelper) {
         withContext(Dispatchers.IO) { helper.clearAll() }
         _days.value = emptyMap()
     }
-}
+
+    /**
+     * 某天「沿用的」活动水平：取这一天或更早最近一次设置过的值。
+     * 这样新的一天会自然继承上次的选择，而已经设过的日子不会被后来的改动覆盖。
+     */
+    fun activityLevelAsOf(date: LocalDate): ActivityLevel? {
+        _days.value.values
+            .filter { it.activityLevel != null && !it.date.isAfter(date) }
+            .maxByOrNull { it.date }
+            ?.let { return it.activityLevel }
+        return null
+    }}

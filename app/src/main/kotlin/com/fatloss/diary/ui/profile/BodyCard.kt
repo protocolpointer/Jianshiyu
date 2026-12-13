@@ -53,7 +53,7 @@ fun BodyCard(
     onHeightChange: (String) -> Unit,
     onAgeChange: (String) -> Unit,
     onSexChange: (Sex) -> Unit,
-    onActivityChange: (ActivityLevel) -> Unit,
+
     onUnitChange: (WeightUnit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -155,63 +155,30 @@ fun BodyCard(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            Text("活动水平", style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActivityLevel.entries.forEach { level ->
-                    FilterChip(
-                        selected = state.activityLevel == level,
-                        onClick = { onActivityChange(level) },
-                        label = { Text("${level.label} ${level.factor}") },
+            // 活动水平已移到「今日」页，按天记录；这里只留基础代谢
+            state.bmrKcal?.let {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "基础代谢",
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "$it 大卡/天",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
-            }
-            state.activityLevel?.let { level ->
-                Text(
-                    text = level.description,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            // 两个关键数字放大展示，一眼能看到
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                EnergyStat(
-                    label = "基础代谢",
-                    value = state.bmrKcal,
-                    modifier = Modifier.weight(1f),
-                )
-                EnergyStat(
-                    label = "每日总消耗",
-                    value = state.tdeeKcal,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            if (state.bmrKcal != null) {
-                // 明确写出这两个数字是按哪一天的体重算的
                 Text(
                     text = "按最新体重（${weightBasis(state)}）估算 · Mifflin-St Jeor，误差约 ±10%",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                state.cutTargetKcal?.let { target ->
-                    Text(
-                        text = "减脂建议摄入 ≈ $target 大卡/天（缺口 ${Energy.DEFAULT_DEFICIT}）",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                Text(
-                    text = "填好身高、性别、年龄后显示基础代谢",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
+            } ?: Text(
+                text = "填好身高、性别、年龄后显示基础代谢",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             if (state.bmi != null) {
                 BmiScale(active = state.bmi.category)
                 Text(

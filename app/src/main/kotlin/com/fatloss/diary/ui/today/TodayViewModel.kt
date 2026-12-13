@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fatloss.diary.data.DiaryRepository
 import com.fatloss.diary.data.ProfileRepository
+import com.fatloss.diary.domain.model.ActivityLevel
+import com.fatloss.diary.domain.model.Bmr
+import com.fatloss.diary.domain.model.Energy
 import com.fatloss.diary.domain.model.DiaryDay
 import com.fatloss.diary.domain.model.WeightUnit
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +35,11 @@ data class TodayUiState(
     val lunchKcalText: String = "",
     val dinnerKcalText: String = "",
     val snackKcalText: String = "",
+    val activityLevel: ActivityLevel? = null,
+    /** 当天的基础代谢与总消耗，跟着体重和活动水平实时算。 */
+    val bmrKcal: Int? = null,
+    val tdeeKcal: Int? = null,
+    val cutTargetKcal: Int? = null,
 ) {
     private fun kcalOf(text: String): Int? =
         text.toIntOrNull()?.takeIf { it in 0..20000 }
@@ -157,6 +165,11 @@ class TodayViewModel(
     fun setDinnerKcal(text: String) = update { it.copy(dinnerKcalText = sanitizeKcal(text)) }
     fun setSnackKcal(text: String) = update { it.copy(snackKcalText = sanitizeKcal(text)) }
 
+    /** 再点一次已选中的活动水平就清空。 */
+    fun setActivityLevel(level: ActivityLevel) = update {
+        it.copy(activityLevel = if (it.activityLevel == level) null else level)
+    }
+
     fun toggleSnack() = update { it.copy(snackVisible = !it.snackVisible) }
 
     /** 清空并收起加餐栏。 */
@@ -173,7 +186,19 @@ class TodayViewModel(
     }
 
     private fun update(transform: (TodayUiState) -> TodayUiState) {
-        _state.value = transform(_state.value).copy(dirty = true)
+        _state.value = withEnergy(transform(_state.value)).copy(dirty = true)
+    }
+
+    /** 体重或活动水平一变，基础代谢和总消耗就要跟着重算。 */
+    private fun withEnergy(state: TodayUiState): TodayUiState {
+        val profile = profiles.profile.value
+        val bmr = Bmr.of(state.weightKg, profile.heightCm, profile.age, profile.sex)
+        val tdee = Energy.tdee(bmr, state.activityLevel)
+        return state.copy(
+            bmrKcal = bmr,
+            tdeeKcal = tdee,
+            cutTargetKcal = Energy.cutTarget(tdee),
+        )
     }
 
     private suspend fun persist(state: TodayUiState) {
@@ -190,6 +215,7 @@ class TodayViewModel(
             lunchKcal = kcalOf(state.lunchKcalText),
             dinnerKcal = kcalOf(state.dinnerKcalText),
             snackKcal = kcalOf(state.snackKcalText),
+            activityLevel = state.activityLevel,
         )
         // 全空的日期不落库；原本有内容被清空的则删掉，避免留下幽灵空行
         if (day.hasContent) repo.save(day) else repo.delete(state.date)
@@ -221,7 +247,12 @@ class TodayViewModel(
             lunchKcalText = day.lunchKcal?.toString() ?: "",
             dinnerKcalText = day.dinnerKcal?.toString() ?: "",
             snackKcalText = day.snackKcal?.toString() ?: "",
-        )
+            // 当天没设过就沿用之前最近一次的选择
+            // 优先级：当天设过 > 之前最近一次 > 档案里的默认值
+            activityLevel = day.activityLevel
+                ?: repo.activityLevelAsOf(date)
+                ?: profiles.profile.value.activityLevel,
+        ).let(::withEnergy)
     }
 
     private fun formatInUnit(unit: WeightUnit, kg: Double): String = "%.1f".format(unit.fromKg(kg))

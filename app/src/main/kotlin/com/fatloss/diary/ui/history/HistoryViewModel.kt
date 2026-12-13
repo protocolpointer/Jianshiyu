@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fatloss.diary.data.DiaryRepository
 import com.fatloss.diary.data.ProfileRepository
+import com.fatloss.diary.domain.model.ActivityLevel
 import com.fatloss.diary.domain.model.Bmr
 import com.fatloss.diary.domain.model.DiaryDay
 import com.fatloss.diary.domain.model.Energy
@@ -47,10 +48,13 @@ class HistoryViewModel(
 
         // 逐日推进「最近的体重」，给每天算当天的总消耗
         var lastKnownWeight: Double? = null
+        var lastKnownLevel: ActivityLevel? = profile.activityLevel
         val items = filled.map { day ->
             if (day.weightKg != null) lastKnownWeight = day.weightKg
+            // 活动水平也是逐日沿用：那天设过就用那天的，否则用之前最近一次
+            day.activityLevel?.let { lastKnownLevel = it }
             val bmr = Bmr.of(lastKnownWeight, profile.heightCm, profile.age, profile.sex)
-            val tdee = Energy.tdee(bmr, profile.activityLevel)
+            val tdee = Energy.tdee(bmr, lastKnownLevel)
             val intake = day.totalKcal
             HistoryItem(
                 day = day,

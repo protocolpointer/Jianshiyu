@@ -19,6 +19,8 @@ data class DiaryDay(
     val lunchKcal: Int? = null,
     val dinnerKcal: Int? = null,
     val snackKcal: Int? = null,
+    /** 当天的活动水平；null 表示那天没单独设置过。 */
+    val activityLevel: ActivityLevel? = null,
 ) {
     /** 是否写过任何内容；全空的行不进入历史列表。 */
     val hasContent: Boolean

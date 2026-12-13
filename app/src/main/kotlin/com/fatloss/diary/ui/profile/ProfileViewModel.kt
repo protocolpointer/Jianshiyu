@@ -40,11 +40,7 @@ data class ProfileUiState(
     val ageText: String = "",
     /** 参考基础代谢（大卡）；资料不全时为 null。 */
     val bmrKcal: Int? = null,
-    val activityLevel: ActivityLevel? = null,
-    /** 每日总消耗（BMR × 活动系数）。 */
-    val tdeeKcal: Int? = null,
-    /** 减脂建议摄入（TDEE − 500）。 */
-    val cutTargetKcal: Int? = null,
+
     val ageError: String? = null,
 )
 
@@ -92,17 +88,7 @@ class ProfileViewModel(
             sex = profile.sex,
             ageText = draft.age ?: profile.age?.toString() ?: "",
             bmrKcal = Bmr.of(current, profile.heightCm, profile.age, profile.sex),
-            activityLevel = profile.activityLevel,
-            tdeeKcal = Energy.tdee(
-                Bmr.of(current, profile.heightCm, profile.age, profile.sex),
-                profile.activityLevel,
-            ),
-            cutTargetKcal = Energy.cutTarget(
-                Energy.tdee(
-                    Bmr.of(current, profile.heightCm, profile.age, profile.sex),
-                    profile.activityLevel,
-                ),
-            ),
+
             ageError = draft.ageError,
         )
     }.stateIn(
@@ -130,12 +116,6 @@ class ProfileViewModel(
         }
     }
 
-    fun setActivityLevel(level: ActivityLevel) {
-        viewModelScope.launch {
-            val current = profiles.profile.value.activityLevel
-            profiles.setActivityLevel(if (current == level) null else level)
-        }
-    }
 
     fun setHeightText(text: String) {
         val filtered = text.filter { it.isDigit() }.take(3)

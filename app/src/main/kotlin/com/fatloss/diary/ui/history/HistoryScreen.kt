@@ -53,7 +53,7 @@ fun HistoryScreen(
         item { StatsCard(state) }
         item {
             Text(
-                text = "每天的消耗按当天体重估算，活动水平用「我的」里的当前设置",
+                text = "消耗按当天体重和当天的活动水平估算；没单独设过的日子沿用之前最近一次",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp),
