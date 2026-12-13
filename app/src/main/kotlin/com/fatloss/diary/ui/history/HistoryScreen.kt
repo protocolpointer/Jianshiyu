@@ -27,8 +27,8 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val rowDateFormatter = DateTimeFormatter.ofPattern("M月d日 EEE", Locale.CHINA)
-private val rowDateFormatterWithYear = DateTimeFormatter.ofPattern("yyyy年M月d日 EEE", Locale.CHINA)
+private val rowDateFormatter = DateTimeFormatter.ofPattern("M月d日", Locale.CHINA)
+private val rowDateFormatterWithYear = DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA)
 
 @Composable
 fun HistoryScreen(

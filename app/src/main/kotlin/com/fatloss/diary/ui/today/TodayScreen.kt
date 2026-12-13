@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -47,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fatloss.diary.domain.model.GoalProgress
@@ -56,7 +58,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val dateFormatter = DateTimeFormatter.ofPattern("yyyy年M月d日 EEEE", Locale.CHINA)
+private val dateFormatter = DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA)
 private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.CHINA)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -311,11 +313,18 @@ private fun QuoteCard(date: LocalDate) {
                     Text("换一句")
                 }
             }
+            // 固定成两行高度：句子长短不再让整张卡片变大变小
+            val quoteMinHeight = with(LocalDensity.current) {
+                (MaterialTheme.typography.bodyLarge.lineHeight * 2).toDp()
+            }
             Text(
                 text = "「$quote」",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.padding(end = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = quoteMinHeight)
+                    .padding(end = 8.dp),
             )
         }
     }
