@@ -103,6 +103,17 @@ fun TodayScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
+        // 日期栏固定在顶部：滚到页面底部时也能直接切换日期
+        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            DateBar(
+                label = buildDateLabel(state.date),
+                canGoNext = state.canGoNext,
+                onPrevious = viewModel::previousDay,
+                onNext = viewModel::nextDay,
+                onPickDate = { showDatePicker = true },
+            )
+        }
+
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -111,14 +122,6 @@ fun TodayScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-        DateBar(
-            label = buildDateLabel(state.date),
-            canGoNext = state.canGoNext,
-            onPrevious = viewModel::previousDay,
-            onNext = viewModel::nextDay,
-            onPickDate = { showDatePicker = true },
-        )
-
         QuoteCard(date = state.date)
 
         WeightCard(
@@ -363,8 +366,8 @@ fun TodayScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("删除这一天的记录？") },
-            text = { Text("体重、三餐和总结都会被清空，无法撤销。") },
+            title = { Text("删除 ${dateFormatter.format(state.date)} 的记录？") },
+            text = { Text("这一天记的体重、三餐、热量和总结都会被清空，无法撤销。") },
             confirmButton = {
                 TextButton(
                     onClick = {
