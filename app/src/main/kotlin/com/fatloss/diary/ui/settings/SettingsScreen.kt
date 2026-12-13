@@ -422,7 +422,7 @@ private fun VisionCard(viewModel: VisionViewModel) {
                 }
             } else {
                 Text(
-                    text = "已配置（${savedKey.take(6)}…${savedKey.takeLast(4)}）",
+                    text = "已配置（尾号 ${savedKey.takeLast(4)}）",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
