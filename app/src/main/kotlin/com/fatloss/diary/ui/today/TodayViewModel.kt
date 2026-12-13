@@ -96,7 +96,7 @@ class TodayViewModel(private val repo: DiaryRepository) : ViewModel() {
         repo.save(
             DiaryDay(
                 date = state.date,
-                weightKg = state.weightKg,
+                weightKg = state.weightKg?.let { roundToTenth(it) },
                 breakfast = state.breakfast,
                 lunch = state.lunch,
                 dinner = state.dinner,
@@ -130,6 +130,9 @@ class TodayViewModel(private val repo: DiaryRepository) : ViewModel() {
             snackVisible = day.snack.isNotBlank(),
         )
     }
+
+    /** 体重只保留一位小数，防止误输入 78.62 这种值污染进度计算。 */
+    private fun roundToTenth(value: Double): Double = Math.round(value * 10.0) / 10.0
 
     private fun formatWeight(value: Double): String =
         if (value == value.toLong().toDouble()) value.toLong().toString() else String.format("%.1f", value)

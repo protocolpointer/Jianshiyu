@@ -2,6 +2,7 @@ package com.fatloss.diary.di
 
 import android.content.Context
 import com.fatloss.diary.data.DiaryRepository
+import com.fatloss.diary.data.GoalRepository
 import com.fatloss.diary.data.db.DiaryDbHelper
 
 /**
@@ -10,4 +11,5 @@ import com.fatloss.diary.data.db.DiaryDbHelper
 class AppContainer(context: Context) {
     private val dbHelper = DiaryDbHelper(context.applicationContext)
     val diary: DiaryRepository = DiaryRepository(dbHelper)
+    val goals: GoalRepository = GoalRepository(dbHelper)
 }

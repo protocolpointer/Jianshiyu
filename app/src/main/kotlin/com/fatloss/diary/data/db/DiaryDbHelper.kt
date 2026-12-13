@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.fatloss.diary.domain.model.DiaryDay
+import com.fatloss.diary.domain.model.Goal
 import java.time.LocalDate
 
 /**
@@ -15,6 +16,16 @@ class DiaryDbHelper(context: Context) :
     SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
 
     override fun onCreate(db: SQLiteDatabase) {
+        createDailyLog(db)
+        createGoal(db)
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // v1 只有 daily_log；v2 增加 goal。只补建缺失的表，不动已有记录。
+        if (oldVersion < 2) createGoal(db)
+    }
+
+    private fun createDailyLog(db: SQLiteDatabase) {
         db.execSQL(
             """
             CREATE TABLE $TABLE (
@@ -31,8 +42,18 @@ class DiaryDbHelper(context: Context) :
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // v1 为初版，尚无迁移
+    private fun createGoal(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE $TABLE_GOAL (
+                $COL_GOAL_ID          INTEGER PRIMARY KEY CHECK ($COL_GOAL_ID = 1),
+                $COL_GOAL_START       REAL NOT NULL,
+                $COL_GOAL_TARGET      REAL NOT NULL,
+                $COL_GOAL_START_DATE  TEXT NOT NULL,
+                $COL_GOAL_TARGET_DATE TEXT NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
     fun readAll(): List<DiaryDay> {
@@ -84,9 +105,32 @@ class DiaryDbHelper(context: Context) :
         writableDatabase.delete(TABLE, null, null)
     }
 
+    fun readGoal(): Goal? {
+        readableDatabase.query(TABLE_GOAL, null, null, null, null, null, null).use { c ->
+            if (!c.moveToFirst()) return null
+            return Goal(
+                startWeightKg = c.getDouble(c.getColumnIndexOrThrow(COL_GOAL_START)),
+                goalWeightKg = c.getDouble(c.getColumnIndexOrThrow(COL_GOAL_TARGET)),
+                startDate = LocalDate.parse(c.getString(c.getColumnIndexOrThrow(COL_GOAL_START_DATE))),
+                targetDate = LocalDate.parse(c.getString(c.getColumnIndexOrThrow(COL_GOAL_TARGET_DATE))),
+            )
+        }
+    }
+
+    fun saveGoal(goal: Goal) {
+        val values = ContentValues().apply {
+            put(COL_GOAL_ID, 1)
+            put(COL_GOAL_START, goal.startWeightKg)
+            put(COL_GOAL_TARGET, goal.goalWeightKg)
+            put(COL_GOAL_START_DATE, goal.startDate.toString())
+            put(COL_GOAL_TARGET_DATE, goal.targetDate.toString())
+        }
+        writableDatabase.insertWithOnConflict(TABLE_GOAL, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
     private companion object {
         const val DB_NAME = "fatloss.db"
-        const val DB_VERSION = 1
+        const val DB_VERSION = 2
         const val TABLE = "daily_log"
         const val COL_DATE = "date"
         const val COL_WEIGHT = "weight_kg"
@@ -96,5 +140,12 @@ class DiaryDbHelper(context: Context) :
         const val COL_SNACK = "snack"
         const val COL_SUMMARY = "summary"
         const val COL_UPDATED_AT = "updated_at"
+
+        const val TABLE_GOAL = "goal"
+        const val COL_GOAL_ID = "id"
+        const val COL_GOAL_START = "start_weight"
+        const val COL_GOAL_TARGET = "goal_weight"
+        const val COL_GOAL_START_DATE = "start_date"
+        const val COL_GOAL_TARGET_DATE = "target_date"
     }
 }

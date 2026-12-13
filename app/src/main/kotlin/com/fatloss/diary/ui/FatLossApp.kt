@@ -23,8 +23,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fatloss.diary.di.AppContainer
+import com.fatloss.diary.ui.goal.GoalViewModel
 import com.fatloss.diary.ui.history.HistoryScreen
 import com.fatloss.diary.ui.history.HistoryViewModel
 import com.fatloss.diary.ui.settings.SettingsScreen
@@ -38,6 +40,9 @@ fun FatLossApp(container: AppContainer) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var pendingDate by remember { mutableStateOf<LocalDate?>(null) }
     val repository = container.diary
+
+    val goalViewModel: GoalViewModel = viewModel { GoalViewModel(repository, container.goals) }
+    val progress by goalViewModel.progress.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -78,6 +83,7 @@ fun FatLossApp(container: AppContainer) {
                     viewModel = viewModel { TodayViewModel(repository) },
                     requestDate = pendingDate,
                     onRequestConsumed = { pendingDate = null },
+                    progress = progress,
                 )
 
                 1 -> HistoryScreen(
@@ -88,7 +94,7 @@ fun FatLossApp(container: AppContainer) {
                     },
                 )
 
-                else -> SettingsScreen()
+                else -> SettingsScreen(goalViewModel = goalViewModel)
             }
         }
     }

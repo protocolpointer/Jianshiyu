@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +35,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fatloss.diary.domain.model.GoalProgress
+import com.fatloss.diary.ui.goal.MiniProgress
 import com.fatloss.diary.ui.quotes.Quotes
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -47,6 +50,7 @@ fun TodayScreen(
     viewModel: TodayViewModel,
     requestDate: LocalDate?,
     onRequestConsumed: () -> Unit,
+    progress: GoalProgress? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -58,13 +62,15 @@ fun TodayScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Column(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
         DateBar(
             label = buildDateLabel(state.date),
             canGoNext = state.canGoNext,
@@ -128,6 +134,20 @@ fun TodayScreen(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
+
+        }
+
+        // 固定页脚：不随内容滚走，否则等于没有
+        progress?.let {
+            Surface(tonalElevation = 3.dp) {
+                MiniProgress(
+                    progress = it,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+            }
+        }
     }
 }
 
