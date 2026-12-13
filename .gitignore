@@ -18,3 +18,4 @@ build.log
 .gh-auth.log
 
 docs/screens/latest.png
+docs/design/*.db
