@@ -76,7 +76,7 @@
 | 图片 | 系统相机 / 照片选择器 + FileProvider | 不申请相机权限 |
 | minSdk / targetSdk | 26 / 36 | |
 
-数据库经过 9 个版本迭代，迁移一律「只加列不动数据」。
+数据库经过 10 个版本迭代，迁移一律「只加列不动数据」。
 
 ## 构建
 
@@ -113,7 +113,7 @@ keystore.properties
 
 ## 测试
 
-- JVM 单元测试 **77 条**：CSV/xlsx 解析、真实表格回归、BMI、基础代谢与总消耗、目标进度、单位换算、AI 返回解析
+- JVM 单元测试 **80 条**：CSV/xlsx 解析、真实表格回归、BMI、基础代谢与总消耗、目标进度、单位换算、AI 返回解析
 - 设备端测试 **3 条**：验证 Android 的 DOM 解析器与桌面 JDK 行为一致
 - 手工走查记录见 [docs/测试报告.md](docs/测试报告.md)
 
@@ -138,7 +138,7 @@ app/src/main/kotlin/com/fatloss/diary/
 
 ## 版本
 
-当前 **v1.0.0**，更新记录见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。
+当前 **v1.1.0**，更新记录见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。
 
 ---
 
