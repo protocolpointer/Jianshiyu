@@ -27,7 +27,7 @@
 
 ## 三、当前状态（以 git log/标签/Release 为准）
 
-- 版本 **1.1.0**（versionCode 2），tag `v1.1.0`，GitHub Release 已发布 APK。
+- 版本 **1.1.1**（versionCode 3），tag `v1.1.1`，GitHub Release 已发布 APK。
 - 仓库：`https://github.com/protocolpointer/Jianshiyu`（公开，原 `FatLoss` 已改名）。
 - 本地路径：`D:\dev\Jianshiyu`（原 `D:\dev\FatLoss`，目录改名后旧会话的 cwd 可能失效，新会话请选新目录作为工作区）。
 - 分支 `main`，远端 SSH 推送偶尔 reset，需要重试。
@@ -61,7 +61,7 @@
 - 照片存 `filesDir/photos/YYYY-MM-DD_{breakfast|lunch|dinner|snack}.jpg`（长边 1280、JPEG 80）；分享给豆包；照片不进 CSV 导出。
 - 提醒用 WorkManager 每天一次（不申请精确闹钟权限）。
 - CSV/xlsx 导出导入；CSV 列：`date,weight_kg,breakfast,lunch,dinner,snack,summary,breakfast_kcal,lunch_kcal,dinner_kcal,snack_kcal,exercise,exercise_kcal`。
-- 语录约 1240 条，生成与审计在 `scripts/build_quotes.py`、`scripts/audit_quotes.py`。
+- 语录 120 条精选（v1.1.1 起），生成与审计在 `scripts/build_quotes.py`、`scripts/audit_quotes.py`。
 
 ## 五、文档地图
 
@@ -79,7 +79,7 @@
 
 - JDK 21，Android SDK（compileSdk/targetSdk 36，minSdk 26）。
 - 常用：`gradlew assembleDebug`、`testDebugUnitTest`、`assembleRelease`。
-- 单测 80 条（截至 v1.1.0）；设备侧测试 3 条。
+- 单测 84 条（截至 v1.1.1）；设备侧测试 3 条。
 - 模拟器为 MuMu（adb 目标 `127.0.0.1:7555`），同时会显示 `emulator-5554`。
 - **不要用 AGP 的 `connectedDebugAndroidTest`**：它会重装/卸载 APK 并清掉应用数据，用户数据会丢。设备测试用：
   `adb shell am instrument -w com.fatloss.diary.test/androidx.test.runner.AndroidJUnitRunner`

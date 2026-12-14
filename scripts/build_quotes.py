@@ -1,200 +1,197 @@
 # -*- coding: utf-8 -*-
 """
-把多份语录语料合并成 App 用的 Quotes.kt。
+生成 App 用的 Quotes.kt。
+
+v1.1.1 起，语录改为人工精选的 120 条，不再从外部模板语料批量筛选。
 
 用法：
-    python scripts/build_quotes.py 输出.kt 目标条数 语料1.txt 语料2.txt ...
+    python scripts/build_quotes.py [输出.kt]
 
-为什么不能只按「首尾指纹」去重：
-语料是模板生成的，经常只换一句话开头或中间的一个词，比如
-    「300大卡,你要么少喝一杯,要么多走两站路。」
-    「200大卡,你要么少喝一杯,要么多走两站路。」
-首尾指纹完全不同，但读起来就是同一句。所以这里做的是真正的
-近似去重：用字符二元组建索引，找出可能相似的老条目，再算编辑距离，
-距离过近就不收。
-
-流程：
-  1. 解析 `N. 内容` 行，跳过标题与分隔线
-  2. 长度 12–40 字、含中文、不含英文单词或链接
-  3. 精确去重
-  4. 多份语料交替展开，保证每份都占一定比例
-  5. 贪心挑入：与已选中的条目足够相似就跳过
+不传输出路径时默认写到 app/src/main/kotlin/com/fatloss/diary/ui/quotes/Quotes.kt。
 """
 import re
 import sys
-from collections import defaultdict
 from pathlib import Path
 
-out_path = Path(sys.argv[1])
-target = int(sys.argv[2])
-sources = [Path(p) for p in sys.argv[3:]]
+DEFAULT_OUT = Path("app/src/main/kotlin/com/fatloss/diary/ui/quotes/Quotes.kt")
+EXPECTED_COUNT = 120
+MIN_LEN = 8
+MAX_LEN = 34
 
-# 相似判定阈值
-MAX_DISTANCE = 7      # 编辑距离小于等于这个值，视为同一句
-MIN_SHARED_BIGRAMS = 3  # 至少共享多少个二元组才值得细比
-PREFIX_LEN = 7          # 开头相同的字数达到这个值，视为同一句式
-SUFFIX_LEN = 7          # 结尾相同的字数达到这个值，也视为同一句式
-
-HANDWRITTEN = [
-    "今天少吃一口，明天镜子会谢谢你。",
-    "不是不能吃，是别一次吃完。",
-    "饿不是敌人，馋才是。",
-    "体重会骗人，腰围不会。",
-    "慢一点没关系，别停。",
-    "你不需要完美的一天，只需要别断。",
-    "吃得干净，比吃得少更管用。",
-    "今天多走两千步，比发誓练两小时靠谱。",
-    "三天打鱼两天晒网，也胜过一直不下水。",
-    "秤上的数字是结果，不是判决。",
-    "一口一口吃上去的，就一口一口减下来。",
-    "别为了一顿饭，否掉一整个月。",
-    "睡前有点饿，是身体在动老本。",
-    "记下来，比记在脑子里有用。",
-    "你已经开始了，很多人还在挑日子。",
-    "平台期不是失败，是身体在适应。",
-    "少喝一瓶饮料，等于少跑三公里。",
-    "想吃就吃，记得记下来。",
-    "衣服松一点，比体重轻一斤更值得高兴。",
-    "今天不想动，那就少吃一点。",
-    "腰围少一寸，比体重少两斤实在。",
-    "记录不是为了自责，是为了看清。",
-    "一顿饭毁不了，二十顿也救不了。",
-    "你对抗的不是食物，是习惯。",
-    "掉秤慢的人，往往掉得久。",
-    "先吃完，再决定要不要加。",
-    "饿的时候做的决定，通常不聪明。",
-    "每天进步一点点，一年后就是另一个人。",
-    "别拿自己和别人比，你跟的是昨天的你。",
-    "撑过去的那几天，才是真的在减。",
-    "睡够七小时，比少吃一顿更减脂。",
-    "肉是一口一口长的，也会一口一口掉。",
-    "今天写一句，明天就不会断。",
-    "出汗不等于减脂，缺口才等于。",
-    "想吃的时候先喝杯水，等十分钟。",
-    "保持，比冲刺难，也比冲刺有用。",
-    "你不是在挨饿，你是在换一种活法。",
-    "目标不是瘦，是能一直瘦下去。",
-    "一次记录不算什么，一百次算。",
-    "允许偶尔失手，不允许一直放弃。",
+SECTIONS = [
+    ("记录与坚持", [
+        "慢一点没关系，别停下来。",
+        "今天不用完美，只要不断线。",
+        "能融进生活的计划，才不容易半途而废。",
+        "动力会过期，习惯不会。",
+        "平台期不是失败，是身体在适应。",
+        "秤上的数字是结果，不是判决。",
+        "允许偶尔失手，不允许一直放弃。",
+        "今天不想动，就把饭吃得干净一点。",
+        "记录不是为了自责，是为了看清。",
+        "先完成，再谈完美。",
+        "你不需要更大的决心，只需要更小的行动。",
+        "你已经开始了，很多人还在挑日子。",
+        "别等状态好了才减脂，动起来状态才会来。",
+        "今天多记一餐，明天就少一笔糊涂账。",
+        "想放弃时，先把今天记录完。",
+        "一次记录不算什么，一百次算。",
+        "今天写一句，明天就不会断。",
+        "减脂不是惩罚自己，是在照顾自己。",
+        "你对抗的不是食物，是旧习惯。",
+        "目标不是瘦一阵子，是健康地瘦下去。",
+        "别拿自己和别人比，你跟的是昨天的自己。",
+        "能做的小事，胜过做不到的大计划。",
+        "真正改变你的，是重复了很多次的普通一天。",
+        "慢下来不是退步，是在存力气。",
+        "你不是重新开始，你是带着经验继续。",
+    ]),
+    ("饮食与热量", [
+        "热量缺口不是挨饿，是吃得更聪明。",
+        "吃得少不如吃得对，吃得对才能长久。",
+        "没记下来的热量，不会自动消失。",
+        "不是不能吃，是别一次吃完。",
+        "想吃就吃，记得记下来，然后回到正轨。",
+        "吃到八分饱，是给下一顿留余地。",
+        "先吃蛋白质和蔬菜，再吃主食。",
+        "吃饭时放下手机，你会更早感到饱。",
+        "饮料里的热量，常常比零食更隐蔽。",
+        "浓汤里的油，比你以为的多。",
+        "清盘不是美德，吃撑才是浪费。",
+        "先盛小份，不够再加，比一上来就装满稳妥。",
+        "外卖也能吃好，先加一份青菜。",
+        "主食不用戒，换成粗粮更顶饱。",
+        "蛋白质吃够，才不容易总惦记零食。",
+        "零食不是禁区，一小份就够了。",
+        "聚餐前先垫一点蛋白质，别饿着上桌。",
+        "外食点小份，或者吃一半打包一半。",
+        "没有坏食物，只有不合适的份量。",
+        "不饿的时候放下筷子，别让嘴巴替身体做决定。",
+        "想吃之前先等十分钟，问问自己是饿还是馋。",
+        "细嚼慢咽，比硬扛着不吃更容易坚持。",
+        "水喝够了，很多时候你只是渴，不是饿。",
+        "会看配料表的人，不容易被包装骗。",
+        "应酬时多喝水少喝酒，第二天会轻松很多。",
+    ]),
+    ("运动与活动", [
+        "先动十分钟，状态会自己跟上来。",
+        "不需要热爱运动，先从不讨厌走路开始。",
+        "今天多走两千步，比发誓练两小时靠谱。",
+        "刷牙时做几个深蹲，也算运动。",
+        "能站就不坐，日常活动也在消耗。",
+        "能走楼梯就走楼梯，少坐一层是一层。",
+        "运动不是为了抵消一顿饭，是为了更有力量。",
+        "力量训练让你紧实，不只是变轻。",
+        "出汗不等于减脂，长期的缺口才算数。",
+        "今天不想练，就改成散步十分钟。",
+        "训练不必很狠，能恢复才能继续。",
+        "找一个你愿意重复的运动，而不是最狠的那个。",
+        "先坚持四周，再谈喜不喜欢。",
+        "运动后的那顿饭，记得好好吃。",
+        "提前一站下车，也是今天的运动。",
+        "把运动写进日程，而不是等有空。",
+        "午饭后走一走，下午会更有精神。",
+        "别等整块时间，动五分钟也算开始。",
+        "能长期做的运动，才是最适合你的。",
+        "练完拉伸五分钟，第二天更愿意继续。",
+    ]),
+    ("体重与进度", [
+        "体重会波动，趋势不会骗人。",
+        "别被一天的水分变化吓到。",
+        "秤上的数字只是一次测量，不是你的价值。",
+        "看周平均，比看单日数字更靠谱。",
+        "腰围和衣服的松紧，也值得记录。",
+        "掉秤慢，不代表没有变化。",
+        "体重不变时，看看睡眠和腰围。",
+        "减脂不是直线，是一路小幅波动向下。",
+        "没掉秤，但今天坚持了，也算进步。",
+        "不要一天称十次，规律称重就够了。",
+        "固定时间称重，数据才有比较意义。",
+        "给自己一个月，再评价这个方法。",
+        "数字有起伏，习惯要稳定。",
+        "你记录的不只是体重，还有坚持。",
+        "进步不只在秤上，也在精力和睡眠里。",
+        "一公斤脂肪需要时间，不急这一两天。",
+        "今天先把饭记完，再去焦虑明天。",
+        "只要方向对，慢一点也在靠近目标。",
+        "把目标写下来，行动才不容易跑偏。",
+        "体重是参考，镜子里的状态也是参考。",
+    ]),
+    ("习惯与情绪", [
+        "睡够觉，第二天更不容易乱吃。",
+        "别把累当成饿，先喝杯水休息一下。",
+        "压力大时，先散步，再决定吃什么。",
+        "情绪不是热量，但情绪会影响你吃什么。",
+        "累的时候少做决定，提前准备更靠谱。",
+        "家里少囤零食，意志力就用得更久。",
+        "饿的时候先吃饭，别用零食凑合。",
+        "备一份快手健康餐，比临时点外卖稳。",
+        "不熬夜的晚上，通常也不会太想吃夜宵。",
+        "一天三顿规律吃，比追着网红方法跑更稳。",
+        "把水杯放在手边，你会不知不觉多喝几口。",
+        "心情不好时，先吃一顿正经饭。",
+        "提前想好饭局怎么吃，现场就不慌。",
+        "一次只改一个习惯，成功率高一点。",
+        "记录三天的饮食，比听十堂课有用。",
+    ]),
+    ("重新开始", [
+        "吃多了，下一餐正常吃，别用挨饿惩罚自己。",
+        "今天的你，只需要比昨天好一点。",
+        "进度慢也别把计划扔掉，明天继续。",
+        "你可以偶尔停顿，但别彻底下车。",
+        "每一次记录，都是在给未来的自己投票。",
+        "今天做对一件小事，就值得肯定自己。",
+        "习惯不会一天养成，也不会一天丢掉。",
+        "把减脂当成生活方式，而不是限时任务。",
+        "能坚持一年的方法，才值得开始。",
+        "别怕起点低，怕的是一直不出发。",
+        "别把下个月当成新的起点，今天就能开始。",
+        "变好不是一阵冲动，是很多次小选择。",
+        "每天进步一点点，一年后就是另一个自己。",
+        "目标不用很远，先把这一周过好。",
+        "别为了一顿饭，否掉一整个月。",
+    ]),
 ]
 
 
-def levenshtein(a: str, b: str, cap: int) -> int:
-    """带提前剪枝的编辑距离；超过 cap 就不再细算。"""
-    if abs(len(a) - len(b)) > cap:
-        return cap + 1
-    prev = list(range(len(b) + 1))
-    for i, ca in enumerate(a, 1):
-        cur = [i]
-        best = i
-        for j, cb in enumerate(b, 1):
-            v = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb))
-            cur.append(v)
-            if v < best:
-                best = v
-        if best > cap:
-            return cap + 1
-        prev = cur
-    return prev[-1]
+def validate(quotes):
+    errors = []
+    if len(quotes) != EXPECTED_COUNT:
+        errors.append(f"条数应为 {EXPECTED_COUNT}，实际 {len(quotes)}")
+    seen = {}
+    for i, q in enumerate(quotes, 1):
+        if q in seen:
+            errors.append(f"第 {i} 条与第 {seen[q]} 条重复：{q}")
+        seen[q] = i
+        if not (MIN_LEN <= len(q) <= MAX_LEN):
+            errors.append(f"第 {i} 条长度 {len(q)} 超出 {MIN_LEN}-{MAX_LEN}：{q}")
+        if not re.search(r"[\u4e00-\u9fff]", q):
+            errors.append(f"第 {i} 条不含中文：{q}")
+        if re.search(r"[A-Za-z0-9,.;:!?\"'()\[\]{}<>]", q):
+            errors.append(f"第 {i} 条含半角字符：{q}")
+        if re.search(r"\s", q):
+            errors.append(f"第 {i} 条含空白字符：{q}")
+    if errors:
+        for e in errors:
+            print(e)
+        raise SystemExit("语录校验失败")
 
 
-def bigrams(s: str) -> set:
-    return {s[i:i + 2] for i in range(len(s) - 1)}
-
-
-def parse(path: Path):
-    text = path.read_text(encoding="utf-8-sig")
-    pool, seen = [], set()
-    for line in text.splitlines():
-        line = line.strip()
-        m = re.match(r"^\d+[.、]\s*(.+)$", line)
-        if not m:
-            continue
-        item = m.group(1).strip().strip('"“”')
-        if not (12 <= len(item) <= 40):
-            continue
-        if not re.search(r"[\u4e00-\u9fff]", item):
-            continue
-        if re.search(r"[A-Za-z]{3,}|https?://", item):
-            continue
-        if item in seen:
-            continue
-        seen.add(item)
-        pool.append(item)
-    return pool
-
-
-class NearDuplicateFilter:
-    """贪心近似去重：靠二元组倒排索引找候选，再算编辑距离。"""
-
-    def __init__(self):
-        self.items = []
-        self.index = defaultdict(list)
-        self.prefixes = set()
-        self.suffixes = set()
-
-    def add(self, item: str) -> bool:
-        # 复合句常常只有后半句不同，比如
-        # 「从躺着到站起来,就是全部的开始。你练了多少…」与
-        # 「从躺着到站起来,就是全部的开始。哪怕今天…」
-        # 编辑距离不小，但开头一模一样，读起来就是同一句
-        if item[:PREFIX_LEN] in self.prefixes:
-            return False
-        if item[-SUFFIX_LEN:] in self.suffixes:
-            return False
-        grams = bigrams(item)
-        shared = defaultdict(int)
-        for g in grams:
-            for idx in self.index.get(g, ()):
-                shared[idx] += 1
-        for idx, count in shared.items():
-            if count >= MIN_SHARED_BIGRAMS:
-                if levenshtein(item, self.items[idx], MAX_DISTANCE) <= MAX_DISTANCE:
-                    return False
-        self.items.append(item)
-        self.prefixes.add(item[:PREFIX_LEN])
-        self.suffixes.add(item[-SUFFIX_LEN:])
-        position = len(self.items) - 1
-        for g in grams:
-            self.index[g].append(position)
-        return True
+def esc(s: str) -> str:
+    return s.replace("\\", "\\\\").replace('"', '\\"')
 
 
 def main():
-    pools = []
-    for src in sources:
-        got = parse(src)
-        print(f"{src.name}: 解析出 {len(got)} 条")
-        pools.append(got)
+    out_path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_OUT
+    quotes = [q for _, items in SECTIONS for q in items]
+    validate(quotes)
 
-    # 交替展开，避免某份语料霸占前面
-    ordered, cursor = [], 0
-    while any(cursor < len(p) for p in pools):
-        for pool in pools:
-            if cursor < len(pool):
-                ordered.append(pool[cursor])
-        cursor += 1
-    print(f"候选合计 {len(ordered)} 条")
-
-    f = NearDuplicateFilter()
-    # 手写条目先进去占位，避免语料里出现近似句
-    for q in HANDWRITTEN:
-        f.add(q)
-
-    picked = []
-    for item in ordered:
-        if len(picked) >= target:
-            break
-        if f.add(item):
-            picked.append(item)
-    print(f"近似去重后取用 {len(picked)} 条")
-    print(f"最终 {len(picked) + len(HANDWRITTEN)} 条（手写 {len(HANDWRITTEN)} + 语料 {len(picked)}）")
-
-    def esc(s):
-        return s.replace("\\", "\\\\").replace('"', '\\"')
-
-    handwritten = ",\n".join(f'        "{esc(q)}"' for q in HANDWRITTEN)
-    corpus = ",\n".join(f'        "{esc(q)}"' for q in picked)
+    blocks = []
+    for title, items in SECTIONS:
+        lines = [f"        // ---------- {title} ----------"]
+        lines += [f'        "{esc(q)}",' for q in items]
+        blocks.append("\n".join(lines))
+    body = "\n".join(blocks)
 
     content = f'''package com.fatloss.diary.ui.quotes
 
@@ -203,8 +200,7 @@ import java.time.LocalDate
 /**
  * 语录库。
  *
- * 前 40 条是手写的（语气更口语、句式更杂），后面是从外部语料筛出来的：
- * 精确去重 + 近似去重（编辑距离）+ 多份语料交替取样。
+ * v1.1.1 起改为 {EXPECTED_COUNT} 条人工精选，围绕减脂、饮食记录、运动和心态。
  * 筛选规则见 docs/语录来源说明.md。
  *
  * 这个文件由 scripts/build_quotes.py 生成，别手改。
@@ -212,10 +208,7 @@ import java.time.LocalDate
 object Quotes {{
 
     val all: List<String> = listOf(
-        // ---------- 手写 ----------
-{handwritten},
-        // ---------- 语料筛选 ----------
-{corpus}
+{body}
     )
 
     /** 同一天固定一句话，跨天自动换。 */
@@ -229,7 +222,8 @@ object Quotes {{
     }}
 }}
 '''
-    out_path.write_text(content, encoding="utf-8")
+    out_path.write_text(content, encoding="utf-8", newline="\n")
+    print(f"校验通过：{len(quotes)} 条，长度 {min(map(len, quotes))}-{max(map(len, quotes))}")
     print(f"已写入 {out_path}")
 
 
