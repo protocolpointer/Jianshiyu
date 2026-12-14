@@ -279,8 +279,9 @@ class TodayViewModel(
         val kcalText = analysis.totalKcal.toString()
         val foodsText = analysis.foods
             .joinToString("\n") { food ->
-                val portion = food.portion.takeIf { it.isNotBlank() }
-                listOfNotNull(food.name, portion, "${food.kcal} 大卡").joinToString(" · ")
+                // 三样都写：名称 · 分量 · 热量；模型没给分量时也留个占位
+                val portion = food.portion.trim().ifBlank { "分量未识别" }
+                listOf(food.name, portion, "${food.kcal} 大卡").joinToString(" · ")
             }
             .take(MAX_TEXT_LENGTH)
 

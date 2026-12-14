@@ -148,8 +148,9 @@ class VisionRepository(private val context: Context) {
         const val MISSING_KEY_MESSAGE = "还没有配置 API Key"
 
         private const val PROMPT = """你是饮食热量分析助手。看这张照片，识别里面的食物，并按下面的 JSON 返回，不要输出别的内容：
-{"foods":[{"name":"食物名","portion":"大概分量","kcal":数字}],"total_kcal":数字,"note":"一句话提醒"}
+{"foods":[{"name":"食物名","portion":"数量（约多少g/ml）","kcal":数字}],"total_kcal":数字,"note":"一句话提醒"}
 规则：
+- portion 必须同时写数量和大约重量，如「1盘（约250g）」「1个（约50g）」「1碗（约250ml）」；只知道数量时也要给一个估算克数
 - 只能填你能从图里看到的食物，看不清就把 portion 写成"看不清"，kcal 给保守估计
 - 没有食物就返回 {"foods":[],"total_kcal":0,"note":"图中没有食物"}
 - 中文回答，kcal 只写数字"""
