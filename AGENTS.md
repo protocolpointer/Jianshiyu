@@ -118,10 +118,15 @@
 
 ## 九、发版流程（用户要求发布时）
 
+> **升级不丢数据红线**：用户真机装的是正式包。以后每个版本必须能直接覆盖安装：
+> `applicationId` 保持 `com.fatloss.diary`；必须使用同一个发布签名；
+> `versionCode` 严格递增（v1.1.1 = 3，下一版至少为 4）；数据库迁移只加列、不动旧数据。
+> 禁止要求用户先卸载再装新包。发布前必须校验包名、版本和证书指纹与上一版一致。
+
 1. 改 `app/build.gradle.kts`：`versionCode` +1、`versionName` 更新。
 2. 更新 `docs/CHANGELOG.md`（新版本段落，写清变化与兼容性）。
 3. `gradlew testDebugUnitTest assembleRelease`，确认 BUILD SUCCESSFUL、单测全绿。
-4. 用 `aapt2 dump badging` 校验 `application-label` 与版本。
+4. 用 `aapt2 dump badging` 校验包名、`application-label` 与版本，用 `apksigner verify --print-certs` 校验发布证书指纹与上一版一致。
 5. commit 并 push `main`（失败就重试）。
 6. `git tag -a vX.Y.Z -m "..."`，`git push origin vX.Y.Z`。
 7. 从 CHANGELOG 抽出该版本段落作为 notes，`gh release create vX.Y.Z <apk> --title "简食鱼 vX.Y.Z" --notes-file <notes>`。
