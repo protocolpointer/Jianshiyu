@@ -34,3 +34,6 @@ keystore/
 
 # 打包产物，随 GitHub Release 上传，不入库
 docs/releases/
+
+# 本机交接补充（含本机路径/设备信息），不入库
+AGENTS.local.md
