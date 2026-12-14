@@ -201,6 +201,8 @@ fun TodayScreen(
             onActivityChange = viewModel::setActivityLevel,
             bmrKcal = state.bmrKcal,
             tdeeKcal = state.tdeeKcal,
+            burnedKcal = state.burnedKcal,
+            exerciseKcal = state.exerciseKcal,
             cutTargetKcal = state.cutTargetKcal,
             hasWeight = state.weightKg != null,
         )
@@ -276,6 +278,29 @@ fun TodayScreen(
             TextButton(onClick = viewModel::toggleSnack) {
                 Icon(Icons.Filled.Add, contentDescription = null)
                 Text(" 加餐（可选）")
+            }
+        }
+
+        if (state.exerciseVisible) {
+            MealField(
+                label = "锻炼",
+                value = state.exercise,
+                placeholder = "做了什么锻炼？比如：快走 30 分钟、跳绳 1000 个",
+                kcalValue = state.exerciseKcalText,
+                onKcalChange = viewModel::setExerciseKcal,
+                onChange = viewModel::setExercise,
+                kcalLabel = "消耗",
+                showPhoto = false,
+                trailing = {
+                    TextButton(onClick = viewModel::clearExercise) {
+                        Text("删除", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+            )
+        } else {
+            TextButton(onClick = viewModel::toggleExercise) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Text(" 锻炼（可选）")
             }
         }
 
@@ -834,6 +859,10 @@ private fun MealField(
     photoFileOf: (String) -> java.io.File? = { null },
     onSharePhoto: () -> Unit = {},
     onAnalyze: () -> Unit = {},
+    /** 热量输入框前面的字，锻炼场景用「消耗」。 */
+    kcalLabel: String = "热量",
+    /** 是否显示拍照/相册这一行。 */
+    showPhoto: Boolean = true,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -850,7 +879,9 @@ private fun MealField(
                     },
                 )
             }
-            if (!hiddenKcal) KcalInput(value = kcalValue, onChange = onKcalChange)
+            if (!hiddenKcal) {
+                KcalInput(value = kcalValue, onChange = onKcalChange, label = kcalLabel)
+            }
             trailing?.invoke()
         }
         OutlinedTextField(
@@ -861,7 +892,7 @@ private fun MealField(
             maxLines = 8,
             modifier = Modifier.fillMaxWidth(),
         )
-        if (!hiddenKcal) {
+        if (!hiddenKcal && showPhoto) {
             MealPhotoRow(
                 photoName = photoName,
                 fileOf = photoFileOf,
@@ -942,7 +973,7 @@ private fun MealPhotoRow(
 
 /** 餐次右侧的紧凑热量输入框：一行文字，不占半屏。 */
 @Composable
-private fun KcalInput(value: String, onChange: (String) -> Unit) {
+private fun KcalInput(value: String, onChange: (String) -> Unit, label: String = "热量") {
     Row(
         modifier = Modifier
             .padding(start = 12.dp)
@@ -955,7 +986,7 @@ private fun KcalInput(value: String, onChange: (String) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "热量",
+            text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1005,6 +1036,8 @@ private fun EnergyCard(
     onActivityChange: (ActivityLevel) -> Unit,
     bmrKcal: Int?,
     tdeeKcal: Int?,
+    burnedKcal: Int?,
+    exerciseKcal: Int?,
     cutTargetKcal: Int?,
     hasWeight: Boolean,
 ) {
@@ -1054,6 +1087,7 @@ private fun EnergyCard(
 
             when {
                 tdeeKcal != null -> {
+                    val totalBurn = burnedKcal ?: tdeeKcal
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "今日总消耗",
@@ -1061,9 +1095,16 @@ private fun EnergyCard(
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            text = "$tdeeKcal 大卡",
+                            text = "$totalBurn 大卡",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if ((exerciseKcal ?: 0) > 0) {
+                        Text(
+                            text = "活动消耗 $tdeeKcal + 锻炼 ${exerciseKcal ?: 0}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     cutTargetKcal?.let {

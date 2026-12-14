@@ -20,6 +20,24 @@ class EnergyTest {
     }
 
     @Test
+    fun `burned adds exercise on top of activity tdee`() {
+        assertEquals(2733, Energy.burned(2733, null))
+        assertEquals(2733, Energy.burned(2733, 0))
+        assertEquals(3033, Energy.burned(2733, 300))
+    }
+
+    @Test
+    fun `burned is null without tdee`() {
+        assertNull(Energy.burned(null, 300))
+    }
+
+    @Test
+    fun `cut target accounts for exercise burn`() {
+        val burned = Energy.burned(2733, 300)!!
+        assertEquals(2533, Energy.cutTarget(burned))
+    }
+
+    @Test
     fun `cut target subtracts the default deficit`() {
         assertEquals(2233, Energy.cutTarget(2733))
     }

@@ -121,7 +121,7 @@ private fun DayRow(item: HistoryItem, unit: WeightUnit, onClick: () -> Unit) {
                 )
             }
             item.deficitKcal?.let { deficit ->
-                val tdee = item.tdeeKcal ?: 0
+                val burned = item.burnedKcal ?: item.tdeeKcal ?: 0
                 val intake = day.totalKcal
                 val accent = if (deficit >= 0) {
                     MaterialTheme.colorScheme.primary
@@ -132,7 +132,7 @@ private fun DayRow(item: HistoryItem, unit: WeightUnit, onClick: () -> Unit) {
                 Text(
                     text = buildAnnotatedString {
                         withStyle(SpanStyle(color = muted)) {
-                            append("摄入 $intake · 消耗 $tdee · ")
+                            append("摄入 $intake · 消耗 $burned · ")
                         }
                         withStyle(SpanStyle(color = accent)) {
                             append(if (deficit >= 0) "缺口 $deficit" else "超出 ${-deficit}")

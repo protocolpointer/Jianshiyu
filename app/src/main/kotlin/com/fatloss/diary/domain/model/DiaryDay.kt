@@ -28,6 +28,10 @@ data class DiaryDay(
     val lunchPhoto: String? = null,
     val dinnerPhoto: String? = null,
     val snackPhoto: String? = null,
+    /** 当天做了什么锻炼（自由文本）。 */
+    val exercise: String = "",
+    /** 锻炼消耗（大卡）；null 表示没填。 */
+    val exerciseKcal: Int? = null,
 ) {
     /** 是否写过任何内容；全空的行不进入历史列表。 */
     val hasContent: Boolean
@@ -37,6 +41,8 @@ data class DiaryDay(
             dinner.isNotBlank() ||
             snack.isNotBlank() ||
             summary.isNotBlank() ||
+            exercise.isNotBlank() ||
+            (exerciseKcal ?: 0) > 0 ||
             totalKcal > 0 ||
             hasPhoto
 
@@ -48,6 +54,10 @@ data class DiaryDay(
     val totalKcal: Int
         get() = (breakfastKcal ?: 0) + (lunchKcal ?: 0) +
             (dinnerKcal ?: 0) + (snackKcal ?: 0)
+
+    /** 锻炼消耗；没填按 0 算。 */
+    val exerciseBurn: Int
+        get() = exerciseKcal ?: 0
 
     /** 历史列表里的一行摘要：优先总结，否则拼三餐首行。 */
     val preview: String

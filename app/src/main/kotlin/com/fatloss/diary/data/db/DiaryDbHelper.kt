@@ -47,6 +47,11 @@ class DiaryDbHelper(context: Context) :
             db.execSQL("ALTER TABLE $TABLE ADD COLUMN $COL_DINNER_PHOTO TEXT")
             db.execSQL("ALTER TABLE $TABLE ADD COLUMN $COL_SNACK_PHOTO TEXT")
         }
+        // v10 锻炼记录
+        if (oldVersion < 10) {
+            db.execSQL("ALTER TABLE $TABLE ADD COLUMN $COL_EXERCISE TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE $TABLE ADD COLUMN $COL_EXERCISE_KCAL INTEGER")
+        }
     }
 
     private fun createDailyLog(db: SQLiteDatabase) {
@@ -70,7 +75,9 @@ class DiaryDbHelper(context: Context) :
                 $COL_BREAKFAST_PHOTO TEXT,
                 $COL_LUNCH_PHOTO     TEXT,
                 $COL_DINNER_PHOTO    TEXT,
-                $COL_SNACK_PHOTO     TEXT
+                $COL_SNACK_PHOTO     TEXT,
+                $COL_EXERCISE        TEXT NOT NULL DEFAULT '',
+                $COL_EXERCISE_KCAL   INTEGER
             )
             """.trimIndent()
         )
@@ -155,6 +162,8 @@ class DiaryDbHelper(context: Context) :
             val iLp = c.getColumnIndexOrThrow(COL_LUNCH_PHOTO)
             val iDp = c.getColumnIndexOrThrow(COL_DINNER_PHOTO)
             val iSp = c.getColumnIndexOrThrow(COL_SNACK_PHOTO)
+            val iEx = c.getColumnIndexOrThrow(COL_EXERCISE)
+            val iEk = c.getColumnIndexOrThrow(COL_EXERCISE_KCAL)
             while (c.moveToNext()) {
                 result += DiaryDay(
                     date = LocalDate.parse(c.getString(iDate)),
@@ -174,6 +183,8 @@ class DiaryDbHelper(context: Context) :
                     lunchPhoto = if (c.isNull(iLp)) null else c.getString(iLp),
                     dinnerPhoto = if (c.isNull(iDp)) null else c.getString(iDp),
                     snackPhoto = if (c.isNull(iSp)) null else c.getString(iSp),
+                    exercise = c.getString(iEx),
+                    exerciseKcal = if (c.isNull(iEk)) null else c.getInt(iEk),
                     activityLevel = ActivityLevel.fromName(
                         if (c.isNull(iAct)) null else c.getString(iAct),
                     ),
@@ -202,6 +213,8 @@ class DiaryDbHelper(context: Context) :
             if (day.lunchPhoto == null) putNull(COL_LUNCH_PHOTO) else put(COL_LUNCH_PHOTO, day.lunchPhoto)
             if (day.dinnerPhoto == null) putNull(COL_DINNER_PHOTO) else put(COL_DINNER_PHOTO, day.dinnerPhoto)
             if (day.snackPhoto == null) putNull(COL_SNACK_PHOTO) else put(COL_SNACK_PHOTO, day.snackPhoto)
+            put(COL_EXERCISE, day.exercise)
+            if (day.exerciseKcal == null) putNull(COL_EXERCISE_KCAL) else put(COL_EXERCISE_KCAL, day.exerciseKcal)
             if (day.activityLevel == null) putNull(COL_DAY_ACTIVITY)
             else put(COL_DAY_ACTIVITY, day.activityLevel.name)
         }
@@ -277,7 +290,7 @@ class DiaryDbHelper(context: Context) :
 
     private companion object {
         const val DB_NAME = "fatloss.db"
-        const val DB_VERSION = 9
+    const val DB_VERSION = 10
         const val TABLE = "daily_log"
         const val COL_DATE = "date"
         const val COL_WEIGHT = "weight_kg"
@@ -308,6 +321,8 @@ class DiaryDbHelper(context: Context) :
         const val COL_LUNCH_PHOTO = "lunch_photo"
         const val COL_DINNER_PHOTO = "dinner_photo"
         const val COL_SNACK_PHOTO = "snack_photo"
+        const val COL_EXERCISE = "exercise"
+        const val COL_EXERCISE_KCAL = "exercise_kcal"
 
         const val TABLE_GOAL = "goal"
         const val COL_GOAL_ID = "id"

@@ -34,6 +34,15 @@ object Energy {
         return Math.round(bmrKcal * level.factor).toInt()
     }
 
+    /**
+     * 当天总消耗 = 活动消耗（BMR × 活动系数） + 锻炼消耗。
+     * 活动系数已经包含了日常活动，锻炼是额外加的；没有锻炼时就是原来的 TDEE。
+     */
+    fun burned(tdeeKcal: Int?, exerciseKcal: Int?): Int? {
+        if (tdeeKcal == null) return null
+        return tdeeKcal + (exerciseKcal ?: 0).coerceAtLeast(0)
+    }
+
     /** 减脂建议摄入；兜一个 1000 大卡的下限，避免算出离谱的低值。 */
     fun cutTarget(tdeeKcal: Int?, deficitKcal: Int = DEFAULT_DEFICIT): Int? {
         if (tdeeKcal == null) return null

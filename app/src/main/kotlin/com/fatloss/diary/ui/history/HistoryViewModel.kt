@@ -26,6 +26,8 @@ import java.time.temporal.TemporalAdjusters
 data class HistoryItem(
     val day: DiaryDay,
     val tdeeKcal: Int?,
+    /** 今日总消耗 = 活动消耗 + 锻炼消耗。 */
+    val burnedKcal: Int? = null,
     /** 总消耗 − 摄入；只在当天记了热量时才有意义。 */
     val deficitKcal: Int?,
     /** 数据可疑时的一句提示，正常为 null。 */
@@ -67,12 +69,14 @@ class HistoryViewModel(
             day.activityLevel?.let { lastKnownLevel = it }
             val bmr = Bmr.of(lastKnownWeight, profile.heightCm, profile.age, profile.sex)
             val tdee = Energy.tdee(bmr, lastKnownLevel)
+            val burned = Energy.burned(tdee, day.exerciseBurn)
             val intake = day.totalKcal
             HistoryItem(
                 day = day,
                 tdeeKcal = tdee,
+                burnedKcal = burned,
                 // 没记热量就不给缺口，否则会显示一个「整天没吃」的假缺口
-                deficitKcal = if (tdee != null && intake > 0) tdee - intake else null,
+                deficitKcal = if (burned != null && intake > 0) burned - intake else null,
                 note = intakeNote(day, intake),
             )
         }.sortedByDescending { it.day.date }

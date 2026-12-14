@@ -13,6 +13,7 @@ object DiaryCsv {
     private val HEADER = listOf(
         "date", "weight_kg", "breakfast", "lunch", "dinner", "snack", "summary",
         "breakfast_kcal", "lunch_kcal", "dinner_kcal", "snack_kcal",
+        "exercise", "exercise_kcal",
     )
 
     fun export(days: List<DiaryDay>): String {
@@ -31,6 +32,8 @@ object DiaryCsv {
                 day.lunchKcal?.toString() ?: "",
                 day.dinnerKcal?.toString() ?: "",
                 day.snackKcal?.toString() ?: "",
+                day.exercise,
+                day.exerciseKcal?.toString() ?: "",
             )
             builder.append(row.joinToString(",") { escape(it) }).append("\r\n")
         }
@@ -60,6 +63,8 @@ object DiaryCsv {
                 lunchKcal = row.getOrNull(8)?.trim()?.toIntOrNull(),
                 dinnerKcal = row.getOrNull(9)?.trim()?.toIntOrNull(),
                 snackKcal = row.getOrNull(10)?.trim()?.toIntOrNull(),
+                exercise = row.getOrNull(11).orEmpty(),
+                exerciseKcal = row.getOrNull(12)?.trim()?.toIntOrNull(),
             )
         }
         return result

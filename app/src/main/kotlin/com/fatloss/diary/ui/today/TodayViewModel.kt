@@ -40,6 +40,9 @@ data class TodayUiState(
     val lunchKcalText: String = "",
     val dinnerKcalText: String = "",
     val snackKcalText: String = "",
+    val exercise: String = "",
+    val exerciseKcalText: String = "",
+    val exerciseVisible: Boolean = false,
     val activityLevel: ActivityLevel? = null,
     /** 称重时间 HH:mm。 */
     val weightTime: String? = null,
@@ -59,6 +62,8 @@ data class TodayUiState(
     /** 当天的基础代谢与总消耗，跟着体重和活动水平实时算。 */
     val bmrKcal: Int? = null,
     val tdeeKcal: Int? = null,
+    /** 今日总消耗 = 活动消耗 + 锻炼消耗。 */
+    val burnedKcal: Int? = null,
     val cutTargetKcal: Int? = null,
 ) {
     private fun kcalOf(text: String): Int? =
@@ -68,6 +73,7 @@ data class TodayUiState(
     val lunchKcal: Int? get() = kcalOf(lunchKcalText)
     val dinnerKcal: Int? get() = kcalOf(dinnerKcalText)
     val snackKcal: Int? get() = kcalOf(snackKcalText)
+    val exerciseKcal: Int? get() = kcalOf(exerciseKcalText)
 
     /** 当天总摄入（含加餐）。一个都没填时是 0。 */
     val totalKcal: Int
@@ -80,6 +86,8 @@ data class TodayUiState(
             lunch.isNotBlank() ||
             dinner.isNotBlank() ||
             snack.isNotBlank() ||
+            exercise.isNotBlank() ||
+            (exerciseKcal ?: 0) > 0 ||
             summary.isNotBlank()
 
     /** 输入框里的数字按当前单位解析，换算回 kg 再校验范围。 */
@@ -187,6 +195,13 @@ class TodayViewModel(
     fun setDinnerKcal(text: String) = update { it.copy(dinnerKcalText = sanitizeKcal(text)) }
     fun setSnackKcal(text: String) = update { it.copy(snackKcalText = sanitizeKcal(text)) }
 
+    fun setExercise(text: String) = update { it.copy(exercise = clamp(text)) }
+    fun setExerciseKcal(text: String) = update { it.copy(exerciseKcalText = sanitizeKcal(text)) }
+    fun toggleExercise() = update { it.copy(exerciseVisible = !it.exerciseVisible) }
+    fun clearExercise() = update {
+        it.copy(exercise = "", exerciseKcalText = "", exerciseVisible = false)
+    }
+
     /** 照片按「日期_餐次」命名，同一天同一餐重拍即覆盖。 */
     private fun photoName(slot: MealSlot): String =
         PhotoStore.nameFor(_state.value.date.toString(), slot.name.lowercase())
@@ -254,21 +269,22 @@ class TodayViewModel(
     /**
      * 把识别结果填进对应餐次。
      *
-     * 热量总是覆盖；文字只在原本为空时写入食物清单——
-     * 你已经写过「半碗杂粮饭、清炒青菜」就别被模型的措辞盖掉。
+     * 热量覆盖；文字也按识别结果重写，一行一个食物，
+     * 顺序和弹窗里一致：食物名 · 分量 · 热量。
      */
     fun applyAnalysisKcal() {
         val state = _state.value
         val slot = state.analysisSlot ?: return
         val analysis = state.analysis ?: return
         val kcalText = analysis.totalKcal.toString()
-        val foodsText = analysis.foods.joinToString("、") { it.name }
+        val foodsText = analysis.foods
+            .joinToString("\n") { food ->
+                val portion = food.portion.takeIf { it.isNotBlank() }
+                listOfNotNull(food.name, portion, "${food.kcal} 大卡").joinToString(" · ")
+            }
+            .take(MAX_TEXT_LENGTH)
 
-        fun slotText(current: String): String = when {
-            current.isNotBlank() -> current
-            foodsText.isNotBlank() -> foodsText
-            else -> current
-        }
+        fun slotText(current: String): String = foodsText.ifBlank { current }
 
         _state.value = state.copy(
             breakfastKcalText = if (slot == MealSlot.BREAKFAST) kcalText else state.breakfastKcalText,
@@ -387,7 +403,8 @@ class TodayViewModel(
         return state.copy(
             bmrKcal = bmr,
             tdeeKcal = tdee,
-            cutTargetKcal = Energy.cutTarget(tdee),
+            burnedKcal = Energy.burned(tdee, state.exerciseKcal),
+            cutTargetKcal = Energy.cutTarget(Energy.burned(tdee, state.exerciseKcal)),
         )
     }
 
@@ -401,6 +418,8 @@ class TodayViewModel(
             dinner = clamp(state.dinner),
             snack = clamp(state.snack),
             summary = clamp(state.summary),
+            exercise = clamp(state.exercise),
+            exerciseKcal = kcalOf(state.exerciseKcalText),
             breakfastKcal = kcalOf(state.breakfastKcalText),
             lunchKcal = kcalOf(state.lunchKcalText),
             dinnerKcal = kcalOf(state.dinnerKcalText),
@@ -433,6 +452,9 @@ class TodayViewModel(
             dinner = day.dinner,
             snack = day.snack,
             summary = day.summary,
+            exercise = day.exercise,
+            exerciseKcalText = day.exerciseKcal?.toString() ?: "",
+            exerciseVisible = day.exercise.isNotBlank() || day.exerciseKcal != null,
             canGoNext = date.isBefore(LocalDate.now()),
             lastSavedAt = null,
             // 加餐只要有热量也要展开，否则那笔热量会「隐身」却仍计入总计
