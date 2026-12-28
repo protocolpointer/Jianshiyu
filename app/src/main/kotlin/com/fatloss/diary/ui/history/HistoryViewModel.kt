@@ -44,6 +44,12 @@ data class HistoryUiState(
     val currentWeekStart: LocalDate = weekStartOf(LocalDate.now()),
     val canGoPreviousWeek: Boolean = false,
     val canGoNextWeek: Boolean = false,
+    val weightTrend: WeightTrend = WeightTrend(
+        range = TrendRange.MONTH,
+        startDate = LocalDate.now(),
+        endDate = LocalDate.now(),
+        points = emptyList(),
+    ),
 )
 
 private fun intakeNote(day: DiaryDay, intake: Int): String? = when {
@@ -61,11 +67,15 @@ class HistoryViewModel(
     /** 记录页顶部周汇总当前选中的周（周一）。 */
     private val selectedWeekStart = MutableStateFlow(weekStartOf(LocalDate.now()))
 
+    /** 体重折线图当前的时间范围。 */
+    private val selectedTrendRange = MutableStateFlow(TrendRange.MONTH)
+
     val state: StateFlow<HistoryUiState> = combine(
         repo.days,
         profiles.profile,
         selectedWeekStart,
-    ) { snapshot, profile, weekStart ->
+        selectedTrendRange,
+    ) { snapshot, profile, weekStart, trendRange ->
         val filled = snapshot.values.filter { it.hasContent }.sortedBy { it.date }
 
         // 逐日推进「最近的体重」，给每天算当天的总消耗
@@ -112,6 +122,7 @@ class HistoryViewModel(
             currentWeekStart = currentWeekStart,
             canGoPreviousWeek = earliestWeekStart != null && weekStart.isAfter(earliestWeekStart),
             canGoNextWeek = weekStart.isBefore(currentWeekStart),
+            weightTrend = buildWeightTrend(filled, trendRange, today),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -126,5 +137,9 @@ class HistoryViewModel(
     fun nextWeek() {
         val currentWeekStart = weekStartOf(LocalDate.now())
         selectedWeekStart.update { if (it.isBefore(currentWeekStart)) it.plusWeeks(1) else it }
+    }
+
+    fun selectTrendRange(range: TrendRange) {
+        selectedTrendRange.value = range
     }
 }
