@@ -10,8 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,6 +58,17 @@ fun HistoryScreen(
     ) {
         item { StatsCard(state) }
         item {
+            WeekSummaryCard(
+                summary = state.weekSummary,
+                unit = state.unit,
+                isCurrentWeek = state.weekSummary.weekStart == state.currentWeekStart,
+                canGoPrevious = state.canGoPreviousWeek,
+                canGoNext = state.canGoNextWeek,
+                onPrevious = viewModel::previousWeek,
+                onNext = viewModel::nextWeek,
+            )
+        }
+        item {
             Text(
                 text = "消耗按当天体重和当天的活动水平估算；没单独设过的日子沿用之前最近一次",
                 style = MaterialTheme.typography.labelSmall,
@@ -82,6 +99,170 @@ private fun StatsCard(state: HistoryUiState) {
             StatItem("累计记录", "${state.totalDays} 天")
             StatItem("本周", "${state.thisWeek} 天")
             StatItem("连续", "${state.streak} 天")
+        }
+    }
+}
+
+@Composable
+private fun WeekSummaryCard(
+    summary: WeeklySummary,
+    unit: WeightUnit,
+    isCurrentWeek: Boolean,
+    canGoPrevious: Boolean,
+    canGoNext: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
+    val contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+    val mutedColor = contentColor.copy(alpha = 0.65f)
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "周汇总",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = contentColor,
+                    modifier = Modifier.weight(1f),
+                )
+                if (isCurrentWeek) {
+                    Text(
+                        text = "本周",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = mutedColor,
+                    )
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onPrevious, enabled = canGoPrevious) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        contentDescription = "上一周",
+                        tint = if (canGoPrevious) contentColor else contentColor.copy(alpha = 0.3f),
+                    )
+                }
+                Text(
+                    text = weekRangeLabel(summary.weekStart, LocalDate.now()),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = contentColor,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onNext, enabled = canGoNext) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "下一周",
+                        tint = if (canGoNext) contentColor else contentColor.copy(alpha = 0.3f),
+                    )
+                }
+            }
+
+            if (summary.recordedDays == 0) {
+                Text(
+                    text = "这一周没有记录",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = mutedColor,
+                    modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 8.dp, end = 8.dp),
+                )
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        WeekStat("记录天数", "${summary.recordedDays} 天", Modifier.weight(1f))
+                        WeekStat("称重天数", "${summary.weighedDays} 天", Modifier.weight(1f))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        WeekStat(
+                            label = "体重变化",
+                            value = formatWeightChange(summary.weightChangeKg, unit),
+                            hint = when {
+                                summary.weighedDays == 0 -> "本周未称重"
+                                summary.weighedDays == 1 -> "仅 1 次称重"
+                                else -> "首次→末次"
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        WeekStat(
+                            label = "平均摄入",
+                            value = summary.averageIntakeKcal?.let { "$it 大卡" } ?: "—",
+                            hint = if (summary.intakeDays > 0) {
+                                "按 ${summary.intakeDays} 天已记热量"
+                            } else {
+                                "没有热量记录"
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        WeekStat(
+                            label = "平均缺口",
+                            value = summary.averageDeficitKcal?.let { "$it 大卡" } ?: "—",
+                            hint = when {
+                                summary.averageDeficitKcal != null -> "按 ${summary.deficitDays} 天可计算"
+                                summary.intakeDays > 0 -> "缺少身体资料或体重"
+                                else -> "没有热量记录"
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        WeekStat(
+                            label = "锻炼消耗",
+                            value = "${summary.exerciseBurnKcal} 大卡",
+                            hint = if (summary.exerciseDays > 0) {
+                                "锻炼 ${summary.exerciseDays} 天"
+                            } else {
+                                "本周没有锻炼"
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (summary.lowIntakeDays > 0) {
+                        Text(
+                            text = "本周有 ${summary.lowIntakeDays} 天摄入偏低（可能没记全），平均值仅供参考",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = mutedColor,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekStat(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+) {
+    val contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+    val mutedColor = contentColor.copy(alpha = 0.65f)
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = mutedColor)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = contentColor)
+        if (hint != null) {
+            Text(hint, style = MaterialTheme.typography.labelSmall, color = mutedColor)
         }
     }
 }

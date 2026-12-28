@@ -28,6 +28,7 @@
 ## 三、当前状态（以 git log/标签/Release 为准）
 
 - 版本 **1.1.1**（versionCode 3），tag `v1.1.1`，GitHub Release 已发布 APK。
+- `main` 已含未发布改动：记录页周汇总（2026-12-28，已测试，未打 tag/未发 Release；下次发版升 versionCode 4 / v1.1.2）。
 - 仓库：`https://github.com/protocolpointer/Jianshiyu`（公开，原 `FatLoss` 已改名）。
 - 本地路径：`D:\dev\Jianshiyu`（原 `D:\dev\FatLoss`，目录改名后旧会话的 cwd 可能失效，新会话请选新目录作为工作区）。
 - 分支 `main`，远端 SSH 推送偶尔 reset，需要重试。
@@ -62,6 +63,7 @@
 - 提醒用 WorkManager 每天一次（不申请精确闹钟权限）。
 - CSV/xlsx 导出导入；CSV 列：`date,weight_kg,breakfast,lunch,dinner,snack,summary,breakfast_kcal,lunch_kcal,dinner_kcal,snack_kcal,exercise,exercise_kcal`。
 - 语录 120 条精选（v1.1.1 起），生成与审计在 `scripts/build_quotes.py`、`scripts/audit_quotes.py`。
+- 记录页顶部有周汇总卡片：周一至周日，默认本周，可左右切周（最早到第一条记录的周、不能看未来周）；平均摄入/缺口只算已记热量的天数，低于 800 大卡会提示。
 
 ## 五、文档地图
 
@@ -79,7 +81,7 @@
 
 - JDK 21，Android SDK（compileSdk/targetSdk 36，minSdk 26）。
 - 常用：`gradlew assembleDebug`、`testDebugUnitTest`、`assembleRelease`。
-- 单测 84 条（截至 v1.1.1）；设备侧测试 3 条。
+- 单测 91 条（截至 2026-12-28 周汇总）；设备侧测试 3 条。
 - 模拟器为 MuMu（adb 目标 `127.0.0.1:7555`），同时会显示 `emulator-5554`。
 - **不要用 AGP 的 `connectedDebugAndroidTest`**：它会重装/卸载 APK 并清掉应用数据，用户数据会丢。设备测试用：
   `adb shell am instrument -w com.fatloss.diary.test/androidx.test.runner.AndroidJUnitRunner`
@@ -136,7 +138,7 @@
 ## 十、待办 / 可能方向
 
 - 今日页摄入/缺口信息钉底（P2，多次提到但未做）
-- 周汇总 / 趋势图
+- 月汇总 / 趋势图
 - 照片进导出 zip
 - CI
 - （需用户同意）彻底清理 git 历史里的旧真实数据截图
