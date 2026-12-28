@@ -2,6 +2,7 @@ package com.fatloss.diary.ui.history
 
 import com.fatloss.diary.domain.model.DiaryDay
 import com.fatloss.diary.domain.model.WeightUnit
+import com.fatloss.diary.ui.common.formatWeightChange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

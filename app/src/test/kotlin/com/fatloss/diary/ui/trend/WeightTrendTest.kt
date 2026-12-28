@@ -1,4 +1,4 @@
-package com.fatloss.diary.ui.history
+package com.fatloss.diary.ui.trend
 
 import com.fatloss.diary.domain.model.DiaryDay
 import org.junit.Assert.assertEquals
@@ -9,8 +9,8 @@ import java.time.LocalDate
 
 class WeightTrendTest {
 
-    private fun day(date: String, weightKg: Double? = null) =
-        DiaryDay(date = LocalDate.parse(date), weightKg = weightKg)
+    private fun day(date: String, weightKg: Double? = null, weightTime: String? = null) =
+        DiaryDay(date = LocalDate.parse(date), weightKg = weightKg, weightTime = weightTime)
 
     @Test
     fun `seven day range uses today and the previous six days`() {
@@ -94,5 +94,40 @@ class WeightTrendTest {
         )
         assertEquals(1, single.points.size)
         assertNull(single.changeKg)
+    }
+
+    @Test
+    fun `point detail includes weigh time and the previous weigh in`() {
+        val detail = buildPointDetail(
+            listOf(
+                day("2026-12-10", 80.0, "07:30"),
+                day("2026-12-11", null, "08:00"),
+                day("2026-12-12", 79.5),
+                day("2026-12-13", 79.8, "08:15"),
+            ),
+            LocalDate.parse("2026-12-13"),
+            LocalDate.parse("2026-12-28"),
+        )!!
+
+        assertEquals(LocalDate.parse("2026-12-13"), detail.date)
+        assertEquals(79.8, detail.weightKg, 0.0001)
+        assertEquals("08:15", detail.weightTime)
+        assertEquals(LocalDate.parse("2026-12-12"), detail.previousDate)
+        assertEquals(0.3, detail.changeKg!!, 0.0001)
+    }
+
+    @Test
+    fun `point detail needs a weight and first weigh has no previous change`() {
+        val today = LocalDate.parse("2026-12-28")
+        val days = listOf(
+            day("2026-12-10", null, "07:30"),
+            day("2026-12-11", 80.0),
+        )
+
+        assertNull(buildPointDetail(days, LocalDate.parse("2026-12-10"), today))
+        val first = buildPointDetail(days, LocalDate.parse("2026-12-11"), today)!!
+        assertNull(first.previousDate)
+        assertNull(first.weightTime)
+        assertNull(first.changeKg)
     }
 }

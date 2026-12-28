@@ -1,14 +1,12 @@
 package com.fatloss.diary.ui.history
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,7 +15,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,24 +23,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fatloss.diary.domain.model.DiaryDay
 import com.fatloss.diary.domain.model.WeightUnit
+import com.fatloss.diary.ui.common.formatWeightChange
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.max
 
 private val rowDateFormatter = DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA)
 
@@ -78,13 +70,6 @@ fun HistoryScreen(
             )
         }
         item {
-            WeightTrendCard(
-                trend = state.weightTrend,
-                unit = state.unit,
-                onRangeChange = viewModel::selectTrendRange,
-            )
-        }
-        item {
             Text(
                 text = "消耗按当天体重和当天的活动水平估算；没单独设过的日子沿用之前最近一次",
                 style = MaterialTheme.typography.labelSmall,
@@ -101,157 +86,6 @@ fun HistoryScreen(
         }
     }
 }
-
-@Composable
-private fun WeightTrendCard(
-    trend: WeightTrend,
-    unit: WeightUnit,
-    onRangeChange: (TrendRange) -> Unit,
-) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "体重趋势",
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.weight(1f),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TrendRange.entries.forEach { range ->
-                        FilterChip(
-                            selected = trend.range == range,
-                            onClick = { onRangeChange(range) },
-                            label = {
-                                Text(range.label, style = MaterialTheme.typography.labelMedium)
-                            },
-                        )
-                    }
-                }
-            }
-
-            if (trend.points.size < 2) {
-                Text(
-                    text = when {
-                        trend.points.isEmpty() && trend.range.days != null ->
-                            "最近 ${trend.range.days} 天还没有称重记录"
-                        trend.points.isEmpty() -> "还没有称重记录"
-                        else -> "这个范围内只有 1 次称重，至少需要 2 次才能画出趋势"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                WeightLineChart(trend, unit)
-                Text(
-                    text = "共 ${trend.points.size} 次称重 · 区间变化 ${formatWeightChange(trend.changeKg, unit)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun WeightLineChart(trend: WeightTrend, unit: WeightUnit) {
-    val displayWeights = trend.points.map { unit.fromKg(it.weightKg) }
-    val minWeight = displayWeights.minOrNull() ?: 0.0
-    val maxWeight = displayWeights.maxOrNull() ?: 0.0
-    val rawSpan = maxWeight - minWeight
-    val padding = if (rawSpan < 0.05) 0.5 else max(rawSpan * 0.15, 0.1)
-    val yMin = minWeight - padding
-    val yMax = maxWeight + padding
-    val yMid = (yMin + yMax) / 2.0
-    val lineColor = MaterialTheme.colorScheme.primary
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
-
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.height(140.dp).padding(end = 8.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.End,
-        ) {
-            AxisLabel(formatAxisValue(yMax))
-            AxisLabel(formatAxisValue(yMid))
-            AxisLabel(formatAxisValue(yMin))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Canvas(modifier = Modifier.fillMaxWidth().height(140.dp)) {
-                val inset = 4.dp.toPx()
-                val left = inset
-                val right = size.width - inset
-                val top = inset
-                val bottom = size.height - inset
-                val middle = (top + bottom) / 2f
-                drawLine(gridColor, Offset(left, top), Offset(right, top), strokeWidth = 1.dp.toPx())
-                drawLine(gridColor, Offset(left, middle), Offset(right, middle), strokeWidth = 1.dp.toPx())
-                drawLine(gridColor, Offset(left, bottom), Offset(right, bottom), strokeWidth = 1.dp.toPx())
-
-                val startDay = trend.startDate.toEpochDay().toFloat()
-                val endDay = trend.endDate.toEpochDay().toFloat()
-                val daySpan = max(endDay - startDay, 1f)
-                val points = trend.points.map { point ->
-                    val x = left + ((point.date.toEpochDay().toFloat() - startDay) / daySpan) * (right - left)
-                    val displayWeight = unit.fromKg(point.weightKg)
-                    val y = top + ((yMax - displayWeight) / (yMax - yMin)).toFloat() * (bottom - top)
-                    Offset(x, y)
-                }
-                val path = Path()
-                points.forEachIndexed { index, point ->
-                    if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
-                }
-                drawPath(
-                    path = path,
-                    color = lineColor,
-                    style = Stroke(
-                        width = 2.5.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                    ),
-                )
-                if (points.size <= 45) {
-                    points.forEach { point ->
-                        drawCircle(color = lineColor, radius = 3.dp.toPx(), center = point)
-                    }
-                } else {
-                    drawCircle(color = lineColor, radius = 4.dp.toPx(), center = points.last())
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                val today = LocalDate.now()
-                AxisLabel(axisDateLabel(trend.startDate, today))
-                AxisLabel(axisDateLabel(trend.endDate, today))
-            }
-        }
-    }
-}
-
-@Composable
-private fun AxisLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-private fun formatAxisValue(value: Double): String = String.format(Locale.ROOT, "%.1f", value)
-
-private fun axisDateLabel(date: LocalDate, today: LocalDate): String =
-    if (date.year == today.year) {
-        "${date.monthValue}月${date.dayOfMonth}日"
-    } else {
-        "${date.year}年${date.monthValue}月${date.dayOfMonth}日"
-    }
 
 @Composable
 private fun StatsCard(state: HistoryUiState) {

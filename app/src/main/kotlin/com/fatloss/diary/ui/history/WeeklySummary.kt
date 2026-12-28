@@ -1,10 +1,8 @@
 package com.fatloss.diary.ui.history
 
-import com.fatloss.diary.domain.model.WeightUnit
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** 一周（周一至周日）的汇总。 */
@@ -61,18 +59,6 @@ fun summarizeWeek(items: List<HistoryItem>, weekStart: LocalDate): WeeklySummary
         exerciseBurnKcal = days.sumOf { it.day.exerciseBurn },
         exerciseDays = days.count { it.day.exerciseBurn > 0 },
     )
-}
-
-/** 「-0.2 kg」/「+0.4 斤」；不足两次称重显示「—」。 */
-internal fun formatWeightChange(changeKg: Double?, unit: WeightUnit): String {
-    if (changeKg == null) return "—"
-    val rounded = if (abs(changeKg) < 0.0001) 0.0 else changeKg
-    val sign = when {
-        rounded > 0.0 -> "+"
-        rounded < 0.0 -> "-"
-        else -> ""
-    }
-    return "$sign${unit.format(abs(rounded))} ${unit.label}"
 }
 
 /** 例如「12月7日–12月13日」；跨年或非今年时带上年份。 */

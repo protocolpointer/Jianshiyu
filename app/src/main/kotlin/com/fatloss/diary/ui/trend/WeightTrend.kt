@@ -1,4 +1,4 @@
-package com.fatloss.diary.ui.history
+package com.fatloss.diary.ui.trend
 
 import com.fatloss.diary.domain.model.DiaryDay
 import java.time.LocalDate
@@ -27,6 +27,19 @@ data class WeightTrend(
         } else {
             null
         }
+}
+
+/** 某个称重节点的详情：日期、体重、称重时间，以及上一次称重。 */
+data class WeightPointDetail(
+    val date: LocalDate,
+    val weightKg: Double,
+    val weightTime: String?,
+    val previousDate: LocalDate?,
+    val previousWeightKg: Double?,
+) {
+    /** 比上一次称重轻/重了多少 kg；首次称重为 null。 */
+    val changeKg: Double?
+        get() = previousWeightKg?.let { weightKg - it }
 }
 
 /**
@@ -63,5 +76,28 @@ fun buildWeightTrend(
         startDate = startDate,
         endDate = endDate,
         points = points,
+    )
+}
+
+/**
+ * 节点详情用全部历史找「上一次称重」，不受当前折线图时间范围限制。
+ * 没称重或未来日期的节点返回 null。
+ */
+fun buildPointDetail(
+    days: List<DiaryDay>,
+    date: LocalDate,
+    today: LocalDate,
+): WeightPointDetail? {
+    if (date.isAfter(today)) return null
+    val day = days.firstOrNull { it.date == date && it.weightKg != null } ?: return null
+    val previous = days
+        .filter { it.weightKg != null && it.date.isBefore(day.date) && !it.date.isAfter(today) }
+        .maxByOrNull { it.date }
+    return WeightPointDetail(
+        date = day.date,
+        weightKg = day.weightKg!!,
+        weightTime = day.weightTime,
+        previousDate = previous?.date,
+        previousWeightKg = previous?.weightKg,
     )
 }
