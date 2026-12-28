@@ -146,7 +146,7 @@ app/src/main/kotlin/com/fatloss/diary/
 
 ## 版本
 
-当前 **v1.1.1**，更新记录见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。
+当前 **v1.2.0**，更新记录见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。
 
 ---
 
