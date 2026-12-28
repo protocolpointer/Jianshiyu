@@ -270,12 +270,20 @@ private fun WeightPointDetailCard(
             }
             DetailRow("体重", unit.formatWithUnit(detail.weightKg))
             DetailRow("称重时间", detail.weightTime ?: "未记录")
-            DetailRow(
-                label = "较上次称重",
-                value = detail.previousDate?.let { previous ->
-                    "${formatWeightChange(detail.changeKg, unit)}（${shortDate(previous, detail.date.year)}）"
-                } ?: "首次称重",
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = "当天备注",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = detail.note.ifBlank { "未记录" },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
     }
 }
@@ -344,13 +352,6 @@ private fun formatAxisValue(value: Double): String = String.format(Locale.ROOT, 
 
 private fun axisDateLabel(date: LocalDate, today: LocalDate): String =
     if (date.year == today.year) {
-        "${date.monthValue}月${date.dayOfMonth}日"
-    } else {
-        "${date.year}年${date.monthValue}月${date.dayOfMonth}日"
-    }
-
-private fun shortDate(date: LocalDate, anchorYear: Int): String =
-    if (date.year == anchorYear) {
         "${date.monthValue}月${date.dayOfMonth}日"
     } else {
         "${date.year}年${date.monthValue}月${date.dayOfMonth}日"

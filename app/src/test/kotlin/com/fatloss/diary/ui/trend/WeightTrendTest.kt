@@ -9,8 +9,17 @@ import java.time.LocalDate
 
 class WeightTrendTest {
 
-    private fun day(date: String, weightKg: Double? = null, weightTime: String? = null) =
-        DiaryDay(date = LocalDate.parse(date), weightKg = weightKg, weightTime = weightTime)
+    private fun day(
+        date: String,
+        weightKg: Double? = null,
+        weightTime: String? = null,
+        summary: String = "",
+    ) = DiaryDay(
+        date = LocalDate.parse(date),
+        weightKg = weightKg,
+        weightTime = weightTime,
+        summary = summary,
+    )
 
     @Test
     fun `seven day range uses today and the previous six days`() {
@@ -97,13 +106,13 @@ class WeightTrendTest {
     }
 
     @Test
-    fun `point detail includes weigh time and the previous weigh in`() {
+    fun `point detail includes weigh time and the daily note`() {
         val detail = buildPointDetail(
             listOf(
                 day("2026-12-10", 80.0, "07:30"),
                 day("2026-12-11", null, "08:00"),
                 day("2026-12-12", 79.5),
-                day("2026-12-13", 79.8, "08:15"),
+                day("2026-12-13", 79.8, "08:15", "今天控制得不错"),
             ),
             LocalDate.parse("2026-12-13"),
             LocalDate.parse("2026-12-28"),
@@ -112,22 +121,20 @@ class WeightTrendTest {
         assertEquals(LocalDate.parse("2026-12-13"), detail.date)
         assertEquals(79.8, detail.weightKg, 0.0001)
         assertEquals("08:15", detail.weightTime)
-        assertEquals(LocalDate.parse("2026-12-12"), detail.previousDate)
-        assertEquals(0.3, detail.changeKg!!, 0.0001)
+        assertEquals("今天控制得不错", detail.note)
     }
 
     @Test
-    fun `point detail needs a weight and first weigh has no previous change`() {
+    fun `point detail needs a weight and blank fields stay empty`() {
         val today = LocalDate.parse("2026-12-28")
         val days = listOf(
-            day("2026-12-10", null, "07:30"),
+            day("2026-12-10", null, "07:30", "不该出现的备注"),
             day("2026-12-11", 80.0),
         )
 
         assertNull(buildPointDetail(days, LocalDate.parse("2026-12-10"), today))
         val first = buildPointDetail(days, LocalDate.parse("2026-12-11"), today)!!
-        assertNull(first.previousDate)
         assertNull(first.weightTime)
-        assertNull(first.changeKg)
+        assertEquals("", first.note)
     }
 }
