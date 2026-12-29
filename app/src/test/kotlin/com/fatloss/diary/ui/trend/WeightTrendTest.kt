@@ -1,6 +1,8 @@
 package com.fatloss.diary.ui.trend
 
 import com.fatloss.diary.domain.model.DiaryDay
+import com.fatloss.diary.domain.model.WeightUnit
+import com.fatloss.diary.ui.common.formatWeightChange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -136,5 +138,13 @@ class WeightTrendTest {
         val first = buildPointDetail(days, LocalDate.parse("2026-12-11"), today)!!
         assertNull(first.weightTime)
         assertEquals("", first.note)
+    }
+
+    @Test
+    fun `weight change is formatted in the selected unit with a sign`() {
+        assertEquals("-0.2 kg", formatWeightChange(-0.2, WeightUnit.KG))
+        assertEquals("+0.4 斤", formatWeightChange(0.2, WeightUnit.JIN))
+        assertEquals("0.0 kg", formatWeightChange(0.0, WeightUnit.KG))
+        assertEquals("—", formatWeightChange(null, WeightUnit.KG))
     }
 }

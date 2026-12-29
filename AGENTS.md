@@ -28,6 +28,7 @@
 ## 三、当前状态（以 git log/标签/Release 为准）
 
 - 版本 **1.2.0**（versionCode 4），tag `v1.2.0`，GitHub Release 已发布 APK。
+- `main` 已含未发布改动：移除记录页周汇总卡片（2026-12-29，已测试，未发版）。
 - 仓库：`https://github.com/protocolpointer/Jianshiyu`（公开，原 `FatLoss` 已改名）。
 - 本地路径：`D:\dev\Jianshiyu`（原 `D:\dev\FatLoss`，目录改名后旧会话的 cwd 可能失效，新会话请选新目录作为工作区）。
 - 分支 `main`，远端 SSH 推送偶尔 reset，需要重试。
@@ -62,7 +63,6 @@
 - 提醒用 WorkManager 每天一次（不申请精确闹钟权限）。
 - CSV/xlsx 导出导入；CSV 列：`date,weight_kg,breakfast,lunch,dinner,snack,summary,breakfast_kcal,lunch_kcal,dinner_kcal,snack_kcal,exercise,exercise_kcal`。
 - 语录 120 条精选（v1.1.1 起），生成与审计在 `scripts/build_quotes.py`、`scripts/audit_quotes.py`。
-- 记录页顶部有周汇总卡片：周一至周日，默认本周，可左右切周（最早到第一条记录的周、不能看未来周）；平均摄入/缺口只算已记热量的天数，低于 800 大卡会提示。
 - 底部导航为 今日 / 记录 / 趋势 / 我的；体重趋势折线图在「趋势」页：范围 7天/30天/全部（默认 30 天），只连实际称重日；7/30 天以今天为终点，全部范围取最早到最晚称重。
 - 点击趋势页折线上的节点，在图表下方显示日期（含星期）、体重、称重时间（未填为「未记录」）和当天备注（`summary`，未填为「未记录」）；点空白处或「收起」关闭，切换范围会清空选中。
 
@@ -82,7 +82,7 @@
 
 - JDK 21，Android SDK（compileSdk/targetSdk 36，minSdk 26）。
 - 常用：`gradlew assembleDebug`、`testDebugUnitTest`、`assembleRelease`。
-- 单测 97 条（截至 2026-12-28 趋势页节点详情）；设备侧测试 3 条。
+- 单测 91 条（截至 2026-12-29 移除周汇总）；设备侧测试 3 条。
 - 模拟器为 MuMu（adb 目标 `127.0.0.1:7555`），同时会显示 `emulator-5554`。
 - **不要用 AGP 的 `connectedDebugAndroidTest`**：它会重装/卸载 APK 并清掉应用数据，用户数据会丢。设备测试用：
   `adb shell am instrument -w com.fatloss.diary.test/androidx.test.runner.AndroidJUnitRunner`

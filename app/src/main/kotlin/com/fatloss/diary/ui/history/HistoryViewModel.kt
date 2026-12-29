@@ -9,13 +9,13 @@ import com.fatloss.diary.domain.model.Bmr
 import com.fatloss.diary.domain.model.DiaryDay
 import com.fatloss.diary.domain.model.Energy
 import com.fatloss.diary.domain.model.WeightUnit
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 
 /**
  * 记录列表的一行：原始记录 + 当天估算的总消耗与热量缺口。
@@ -40,11 +40,10 @@ data class HistoryUiState(
     val thisWeek: Int = 0,
     val streak: Int = 0,
     val unit: WeightUnit = WeightUnit.KG,
-    val weekSummary: WeeklySummary = WeeklySummary(weekStart = weekStartOf(LocalDate.now())),
-    val currentWeekStart: LocalDate = weekStartOf(LocalDate.now()),
-    val canGoPreviousWeek: Boolean = false,
-    val canGoNextWeek: Boolean = false,
 )
+
+/** 一天只记了不到这个数，基本可以断定是漏记，而不是真吃这么点。 */
+private const val LOW_INTAKE_KCAL = 800
 
 private fun intakeNote(day: DiaryDay, intake: Int): String? = when {
     intake in 1 until LOW_INTAKE_KCAL -> "摄入偏低，可能没记全"
@@ -58,14 +57,10 @@ class HistoryViewModel(
     profiles: ProfileRepository,
 ) : ViewModel() {
 
-    /** 记录页顶部周汇总当前选中的周（周一）。 */
-    private val selectedWeekStart = MutableStateFlow(weekStartOf(LocalDate.now()))
-
     val state: StateFlow<HistoryUiState> = combine(
         repo.days,
         profiles.profile,
-        selectedWeekStart,
-    ) { snapshot, profile, weekStart ->
+    ) { snapshot, profile ->
         val filled = snapshot.values.filter { it.hasContent }.sortedBy { it.date }
 
         // 逐日推进「最近的体重」，给每天算当天的总消耗
@@ -90,9 +85,8 @@ class HistoryViewModel(
         }.sortedByDescending { it.day.date }
 
         val byDate = filled.associateBy { it.date }
-        val today = LocalDate.now()
-        val currentWeekStart = weekStartOf(today)
-        val earliestWeekStart = filled.firstOrNull()?.let { weekStartOf(it.date) }
+        val currentWeekStart = LocalDate.now()
+            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
         var streak = 0
         var cursor = LocalDate.now()
@@ -108,24 +102,10 @@ class HistoryViewModel(
             thisWeek = filled.count { !it.date.isBefore(currentWeekStart) },
             streak = streak,
             unit = profile.unit,
-            weekSummary = summarizeWeek(items, weekStart),
-            currentWeekStart = currentWeekStart,
-            canGoPreviousWeek = earliestWeekStart != null && weekStart.isAfter(earliestWeekStart),
-            canGoNextWeek = weekStart.isBefore(currentWeekStart),
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = HistoryUiState(),
     )
-
-    fun previousWeek() {
-        selectedWeekStart.update { it.minusWeeks(1) }
-    }
-
-    fun nextWeek() {
-        val currentWeekStart = weekStartOf(LocalDate.now())
-        selectedWeekStart.update { if (it.isBefore(currentWeekStart)) it.plusWeeks(1) else it }
-    }
-
 }
