@@ -27,8 +27,7 @@
 
 ## 三、当前状态（以 git log/标签/Release 为准）
 
-- 版本 **1.2.0**（versionCode 4），tag `v1.2.0`，GitHub Release 已发布 APK。
-- `main` 已含未发布改动：移除记录页周汇总卡片（2026-12-29，已测试，未发版）。
+- 版本 **1.2.1**（versionCode 5），tag `v1.2.1`，GitHub Release 已发布 APK。
 - 仓库：`https://github.com/protocolpointer/Jianshiyu`（公开，原 `FatLoss` 已改名）。
 - 本地路径：`D:\dev\Jianshiyu`（原 `D:\dev\FatLoss`，目录改名后旧会话的 cwd 可能失效，新会话请选新目录作为工作区）。
 - 分支 `main`，远端 SSH 推送偶尔 reset，需要重试。
